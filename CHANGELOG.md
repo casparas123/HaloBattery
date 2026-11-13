@@ -8,6 +8,9 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- ASUS ROG Pelta headset (`0B05:1B84`): level and charging on its 2.4 GHz receiver,
+  read with G-Helper's exchange (#199, #678). Not yet confirmed on hardware.
+
 - FlyDigi Vader 5 Pro: standalone HID battery polling when no XInput slot is
   connected, including when the XInput interface is disabled for Steam Input
   (#614). Silent endpoints pause for 15 seconds between attempts; shorter device

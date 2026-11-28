@@ -13,6 +13,7 @@ Run from the repository root:
 # Keep protocol selectors independent of the provider constants under test.
 import os
 import sys
+import time
 import types
 import unittest
 
@@ -29,12 +30,14 @@ class FakeHidpp:
     registers: {register: reply params list, or "error"} for HID++ 1.0 reads
     error:     an error code that the receiver sends for every request (08, 09, 01 ...)
     silent:    the device does not answer at all (asleep)
+    register_delay: seconds before a register answer can be read (a slow device)
     """
 
     def __init__(self, features=None, name=None, error=None, silent=False, registers=None,
                  register_error_form=0x8F, register_noise=None, headset_registers=None,
-                 headset_only=False):
+                 headset_only=False, register_delay=0):
         self.features = features or {}
+        self.register_delay = register_delay
         # a long-only HID++ 1.0 headset: 11 <idx> 05 <reg> in, 10 <idx> 05 <reg> ... out
         self.headset_registers = headset_registers
         self.headset_only = headset_only
@@ -58,6 +61,7 @@ class FakeBus:
         self.queues = {}
         self.writes = []            # (path, bytes) of every write
         self.reads = 0
+        self.not_before = {}        # path -> monotonic time before which reads are empty
         # if set: before each "find feature" reply, a late reply to the PREVIOUS
         # request arrives first (it carries that request's swid)
         self.late_replies = False
@@ -79,6 +83,8 @@ class FakeBus:
 
             def read(self, n, timeout=None):
                 bus.reads += 1
+                if time.monotonic() < bus.not_before.get(self.path, 0):
+                    return []
                 q = bus.queues.get(self.path, [])
                 return q.pop(0) if q else []
 
@@ -139,6 +145,9 @@ class FakeBus:
                 self.queues.setdefault(self.short_of.get(owner) or owner, []).extend(
                     [list(f) for f in dev.register_noise])
             regs = dev.registers or {}
+            if dev.register_delay:
+                self.not_before[self.short_of.get(owner) or owner] = (
+                    time.monotonic() + dev.register_delay)
             if regs.get(reg, "error") == "error":
                 return self._register_error(owner, idx, reg, 0x02, dev.register_error_form)
             return self._register_reply(owner, idx, reg, regs[reg])
@@ -204,11 +213,12 @@ class LogitechTestCase(unittest.TestCase):
     """Swaps in the fake HID layer for the provider module only, then restores it."""
 
     def setUp(self):
-        self._saved = (L.hid, L.hidlist, L.TIMEOUT, L.PING_TIMEOUT)
-        L.TIMEOUT, L.PING_TIMEOUT = 0.05, 0.1
+        self._saved = (L.hid, L.hidlist, L.TIMEOUT, L.PING_TIMEOUT, L.SLOW_REGISTER_TIMEOUT)
+        L.TIMEOUT, L.PING_TIMEOUT, L.SLOW_REGISTER_TIMEOUT = 0.05, 0.1, 2.0
 
     def tearDown(self):
-        L.hid, L.hidlist, L.TIMEOUT, L.PING_TIMEOUT = self._saved
+        (L.hid, L.hidlist, L.TIMEOUT, L.PING_TIMEOUT,
+         L.SLOW_REGISTER_TIMEOUT) = self._saved
 
     def use(self, entries, paths):
         self.bus = FakeBus(paths)
@@ -280,6 +290,43 @@ class ReceiverTests(LogitechTestCase):
         [st] = L.LogitechProvider().poll()
         self.assertEqual((st.name, st.level, st.kind, st.key),
                          ("Logitech MX Revolution", 75, "mouse", "logitech:c525:1"))
+
+    # #489, @breezywine's SetPoint capture with the mouse on its powered cradle: the
+    # ping gets the HID++ 1.0 error (10 01 8f 00 1b 01), register 0x0D answers
+    # 10 01 81 0d 5f 69 50 one second later, and the cradle pushes
+    # 10 01 0d 5f 69 50 00 on its own when the charge state changes.
+    CRADLE_0D = [0x5F, 0x69, 0x50]
+
+    def test_the_mx_revolution_cradle_answer_is_waited_for(self):
+        dev = FakeHidpp(error=0x01, registers={0x0D: self.CRADLE_0D}, register_delay=1.0)
+        self.use(receiver(0xC525), {b"long": ({1: dev}, b"short")})
+        p = L.LogitechProvider()
+        [st] = p.poll()
+        self.assertEqual((st.name, st.level, st.charging, st.online),
+                         ("Logitech MX Revolution", 95, True, True))
+        self.assertTrue(any("register 0d: 95% (charging)" in line for line in p.diagnostics()))
+
+    def test_other_receivers_keep_the_short_register_wait(self):
+        dev = FakeHidpp(error=0x01, registers={0x0D: self.CRADLE_0D}, register_delay=1.0)
+        self.use(receiver(0xC52B), {b"long": ({1: dev}, b"short")})
+        p = L.LogitechProvider()
+        self.assertEqual(p.poll(), [])
+        self.assertTrue(any("no battery register answered" in line for line in p.diagnostics()))
+
+    def test_the_cradle_battery_notification_is_a_reading(self):
+        # the notification arrives ahead of an error to the read itself
+        dev = FakeHidpp(error=0x01, registers={},
+                        register_noise=[[0x10, 1, 0x0D, *self.CRADLE_0D, 0x00]])
+        self.use(receiver(0xC525), {b"long": ({1: dev}, b"short")})
+        [st] = L.LogitechProvider().poll()
+        self.assertEqual((st.level, st.charging), (95, True))
+
+    def test_a_long_report_with_the_register_byte_is_no_notification(self):
+        # 11 <idx> 0d .. is a HID++ 2.0 event of feature index 0x0D, not battery data
+        dev = FakeHidpp(error=0x01, registers={},
+                        register_noise=[[0x11, 1, 0x0D, *self.CRADLE_0D] + [0] * 13])
+        self.use(receiver(0xC525), {b"long": ({1: dev}, b"short")})
+        self.assertEqual(L.LogitechProvider().poll(), [])
 
     def test_the_status_register_charging_byte(self):
         dev = FakeHidpp(registers={0x07: [5, 0x21, 0x00, 0x00]})

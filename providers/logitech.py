@@ -56,6 +56,10 @@ LOGITECH_VID = 0x046D
 SWIDS = (0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F)
 TIMEOUT = 0.6
 PING_TIMEOUT = 2.0       # a dozing radio takes up to ~0.5 s to answer the first request
+# The MX Revolution in its powered cradle answers the charge register in about 1.0 s
+# (two reads in @breezywine's SetPoint capture, #489: 1.002 s and 1.000 s), past
+# TIMEOUT. Only the receivers named in HIDPP10_MODELS wait this long, and only for 0x0D.
+SLOW_REGISTER_TIMEOUT = 1.5
 ASLEEP_KEEP = 300        # how long a silent device keeps its (greyed-out) icon, s
 
 F_ROOT, F_INFO, F_NAME = 0x0000, 0x0003, 0x0005
@@ -379,6 +383,12 @@ class _Channel:
                     return None
                 if r[2] == 0x81 and r[3] == reg and len(r) >= 7:
                     return list(r[4:])
+                # a battery notification (10 <idx> <reg> <data>) carries the register's
+                # data unasked; the MX Revolution's cradle sends one on every change
+                # (#489). Solaar reads sub ids 07/0D the same way.
+                if (r[0] == 0x10 and r[2] == reg and len(r) >= 6
+                        and reg in (REG_BATTERY_CHARGE, REG_BATTERY_STATUS)):
+                    return list(r[3:])
             time.sleep(0.005)
         return None
 
@@ -604,7 +614,8 @@ class LogitechProvider(Provider):
         Registers are only ever read.
         """
         for reg in (REG_BATTERY_CHARGE, REG_BATTERY_STATUS):
-            r = ch.read_register(idx, reg)
+            slow = pid in HIDPP10_MODELS and reg == REG_BATTERY_CHARGE
+            r = ch.read_register(idx, reg, SLOW_REGISTER_TIMEOUT if slow else TIMEOUT)
             if r is None:
                 continue
             level, chg, approx = parse_register_battery(reg, r)

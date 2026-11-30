@@ -384,6 +384,7 @@ MESSAGES = {
     "provider.darmoshark": "Darmoshark N5",
     "provider.gs3075t": "Klawiatury GANSS GS3075T",
     "provider.hyperx_cloud_core": "HyperX Cloud Core Wireless",
+    "provider.logitech_g321": "Logitech G321 LIGHTSPEED",
     "provider.logitech_g325": "Logitech G325 LIGHTSPEED",
     "provider.logitech_g435_rtk": "Logitech G435 LIGHTSPEED (046D:0ACB)",
     "provider.attackshark_x66": "ATTACKSHARK X66",

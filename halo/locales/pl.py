@@ -110,6 +110,7 @@ MESSAGES = {
     "provider.evga": "EVGA X20",
     "provider.niceboy": "Niceboy MW400",
     "provider.piao": "Myszy IPI PIAO",
+    "provider.huawei_buds": "HUAWEI FreeBuds Pro 5 (test)",
     "provider.pressplay": "Press Play ICARUS V2",
     "provider.urx": "URX Core75",
     "provider.waizowl": "Myszy Waizowl",

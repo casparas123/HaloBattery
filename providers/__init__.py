@@ -8,6 +8,7 @@ from .zebronics import ZebronicsProvider  # noqa: F401
 from .evga import EvgaProvider  # noqa: F401
 from .niceboy import NiceboyProvider  # noqa: F401
 from .piao import PiaoProvider  # noqa: F401
+from .huawei_buds import HuaweiBudsProvider  # noqa: F401
 from .pressplay import PressPlayProvider  # noqa: F401
 from .ninjutso_sprime import NinjutsoSprimeProvider  # noqa: F401
 from .moondrop import MoondropProvider  # noqa: F401

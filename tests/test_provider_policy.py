@@ -78,3 +78,22 @@ class HeldProviderControlTests(HideRenameTestCase):
         controller.set_provider("razer", True)
         self.assertEqual(set(app.cfg["disabled_providers"]), HELD)
         self.assertTrue(all(HELD <= set(saved["disabled_providers"]) for saved in self.saved))
+
+
+class OptInProviderTests(HideRenameTestCase):
+    def test_huawei_buds_is_off_until_turned_on_and_off_again(self):
+        app = make_app({"disabled_providers": ["lamzu_sw"]})
+        app.bt_cache, app.hid_results = [], []
+        controller = SettingsController(app)
+        self.assertIn("huawei_buds", app.disabled_providers())
+        controller.set_provider("huawei_buds", True)
+        self.assertNotIn("huawei_buds", app.disabled_providers())
+        self.assertEqual(app.cfg["enabled_providers"], ["huawei_buds"])
+        self.assertEqual(app.cfg["disabled_providers"], ["lamzu_sw"])
+        controller.set_provider("razer", False)
+        self.assertEqual(set(app.cfg["disabled_providers"]), {"lamzu_sw", "razer"})
+        self.assertNotIn("huawei_buds", app.disabled_providers())
+        controller.set_provider("huawei_buds", False)
+        self.assertIn("huawei_buds", app.disabled_providers())
+        self.assertEqual(app.cfg["enabled_providers"], [])
+        self.assertEqual(set(app.cfg["disabled_providers"]), {"lamzu_sw", "razer"})

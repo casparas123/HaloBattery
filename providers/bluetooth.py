@@ -28,7 +28,7 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 from . import bluetooth_native
 from .base import DeviceStatus, Provider, log
@@ -234,6 +234,22 @@ def _last_known(status: DeviceStatus) -> DeviceStatus:
                    polling_stale=True)
 
 
+# The devices the last snapshot showed as connected to this PC: MAC -> name. Read by
+# providers that talk to a Bluetooth device directly (huawei_buds) so they only ever
+# contact a device that is connected here, without a Windows query of their own.
+_CONNECTED: Tuple[float, Dict[str, str]] = (0.0, {})
+CONNECTED_MAX_AGE_S = 240.0
+
+
+def connected_devices(max_age: float = CONNECTED_MAX_AGE_S) -> Dict[str, str]:
+    """MAC -> name of the devices connected in the last snapshot, or {} when that
+    snapshot is older than max_age (the Bluetooth reader stopped or is turned off)."""
+    at, devices = _CONNECTED
+    if not at or time.monotonic() - at > max_age:
+        return {}
+    return dict(devices)
+
+
 def group_devices(data: dict, diag: List[str],
                   last_levels: Optional[Dict[str, int]] = None) -> List[DeviceStatus]:
     """last_levels - last known battery level per MAC (updated in place)."""
@@ -303,6 +319,7 @@ def group_devices(data: dict, diag: List[str],
         g["kind"] = g["kind"] or kind_from_class(a.get("cls"), bool(_as_bool(a.get("le"))))
 
     out: List[DeviceStatus] = []
+    connected: Dict[str, str] = {}
     for mac, g in by_mac.items():
         # battery: fresh value, otherwise the last known one (Windows sometimes omits it)
         level, cached = g["level"], False
@@ -328,6 +345,7 @@ def group_devices(data: dict, diag: List[str],
                     f"connected: WinRT={g['aep_conn']} PnP={g['pnp_conn']} "
                     f"-> {'shown' if shown else 'hidden'} [{src}], kind: {kind or 'unknown'}")
         if shown:
+            connected[mac] = name
             states = g["charge_states"]
             charging = not cached and states == {1}
             # Keep level-only devices eligible for their existing battery notifications.
@@ -338,6 +356,8 @@ def group_devices(data: dict, diag: List[str],
                                     polling_stale=cached))
     if not by_mac:
         diag.append("[Bluetooth] no Bluetooth devices found")
+    global _CONNECTED
+    _CONNECTED = (time.monotonic(), connected)
     return out
 
 

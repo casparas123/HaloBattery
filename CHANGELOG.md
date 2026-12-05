@@ -8,6 +8,13 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- HUAWEI FreeBuds Pro 5 over Bluetooth: each earbud and the charging case, read
+  over Huawei's own SPP channel with the battery request documented by
+  hrbtnog/freebuds-client (#663). Off until turned on in Device types, because
+  that channel serves one app at a time; it is opened only for earbuds Windows
+  shows as connected to this PC, at most every 5 minutes, and closed right after
+  the answer. Untested on hardware.
+
 - FlyDigi Vader 5 Pro: standalone HID battery polling when no XInput slot is
   connected, including when the XInput interface is disabled for Steam Input
   (#614). Silent endpoints pause for 15 seconds between attempts; shorter device

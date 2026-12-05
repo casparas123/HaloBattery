@@ -14,6 +14,13 @@ HELD_PROVIDER_REASONS = MappingProxyType({
 })
 
 
+# Device types that stay off until the user turns them on in Device types, because
+# reading them takes something the device's own app may need (an exclusive channel).
+OPT_IN_PROVIDERS = frozenset({
+    "huawei_buds",   # Huawei's SPP channel holds one client at a time (#663)
+})
+
+
 def provider_available(name: str, labels: Mapping[str, str]) -> bool:
     return isinstance(name, str) and name in labels and name not in HELD_PROVIDER_REASONS
 

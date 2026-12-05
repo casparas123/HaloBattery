@@ -71,6 +71,8 @@ NAMED_PAD_IDS = {(0x2DC8, 0x310B): "8BitDo Ultimate 2"}
 # that case is accepted below (a third-party Xbox-protocol pad can have no
 # battery type through XInput at all).
 NAMED_VIDS = frozenset(vid for vid, _word, _name in NAMED)
+# A slot whose own XInput id carries one of these vendor ids is that vendor's pad.
+VENDOR_NAMES = {vid: name for vid, _word, name in NAMED}
 # The FlyDigi dongle's vendor id - one place, evaluated at import: the tests
 # replace the flydigi module with a stub that only has read_connected().
 FLYDIGI_VID = flydigi.VENDOR_VID
@@ -103,6 +105,64 @@ class XINPUT_STATE(ctypes.Structure):
 
 class XINPUT_BATTERY_INFORMATION(ctypes.Structure):
     _fields_ = [("BatteryType", ctypes.c_ubyte), ("BatteryLevel", ctypes.c_ubyte)]
+
+
+class XINPUT_VIBRATION(ctypes.Structure):
+    _fields_ = [("wLeftMotorSpeed", ctypes.c_ushort), ("wRightMotorSpeed", ctypes.c_ushort)]
+
+
+class XINPUT_CAPABILITIES(ctypes.Structure):
+    _fields_ = [("Type", ctypes.c_ubyte), ("SubType", ctypes.c_ubyte), ("Flags", ctypes.c_ushort),
+                ("Gamepad", XINPUT_GAMEPAD), ("Vibration", XINPUT_VIBRATION)]
+
+
+class XINPUT_CAPABILITIES_EX(ctypes.Structure):
+    """Not in the XInput headers. Layout and call from SDL (zlib licence):
+    src/core/windows/SDL_xinput.h (SDL_XINPUT_CAPABILITIES_EX, XInputGetCapabilitiesEx_t)
+    and src/joystick/windows/SDL_xinputjoystick.c, which calls it as (1, slot, 0, &caps)."""
+    _fields_ = [("Capabilities", XINPUT_CAPABILITIES), ("VendorId", ctypes.c_ushort),
+                ("ProductId", ctypes.c_ushort), ("ProductVersion", ctypes.c_ushort),
+                ("unk1", ctypes.c_ushort), ("unk2", ctypes.c_ulong)]
+
+
+# xinput1_4's unnamed export 108 (SDL_xinput.c: "the ordinal for _XInputGetCapabilitiesEx,
+# which additionally returns VID/PID of the controller"). Windows 8 and newer only.
+CAPABILITIES_EX_ORDINAL = 108
+
+
+def capabilities_ex(dll):
+    """The XInputGetCapabilitiesEx function of `dll`, or None. Test doubles provide it
+    by name; the real DLL only by ordinal."""
+    fn = getattr(dll, "XInputGetCapabilitiesEx", None)
+    if fn is not None or not isinstance(dll, ctypes.CDLL):
+        return fn
+    try:
+        fn = dll[CAPABILITIES_EX_ORDINAL]
+    except (AttributeError, OSError):
+        return None
+    fn.argtypes = [ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong,
+                   ctypes.POINTER(XINPUT_CAPABILITIES_EX)]
+    fn.restype = ctypes.c_ulong
+    return fn
+
+
+def slot_ids(fn, slot: int):
+    """-> (vendor id, product id) of the controller in an XInput slot, or None.
+
+    The id belongs to the slot itself, unlike Windows.Gaming.Input's reports, whose
+    order is not the slot order (#523 review). A plain XInput or Xbox 360 id is what
+    SDL falls back to when this call fails, so 0 or a failure is no identity."""
+    if fn is None:
+        return None
+    caps = XINPUT_CAPABILITIES_EX()
+    try:
+        if fn(1, slot, 0, ctypes.byref(caps)) != ERROR_SUCCESS:
+            return None
+    except (OSError, ValueError, TypeError):
+        return None
+    if not caps.VendorId:
+        return None
+    return caps.VendorId, caps.ProductId
 
 
 def load_xinput():
@@ -224,10 +284,12 @@ class XInputProvider(Provider):
         self._wgi_diag: List[str] = []
         self._wgi_logged = ""
         self._connected: frozenset = frozenset()  # observed slot connection lifetime
+        self._caps_ex = None                   # XInputGetCapabilitiesEx, when the DLL has it
 
     def _ensure_dll(self):
         if not self._loaded:
             self._dll, self._loaded = load_xinput(), True
+            self._caps_ex = capabilities_ex(self._dll) if self._dll is not None else None
         return self._dll
 
     def _record_connections(self, slots: frozenset) -> None:
@@ -295,6 +357,7 @@ class XInputProvider(Provider):
 
         now = time.time()
         slots = []                                   # (slot, XInput reading or None)
+        ids_by_slot: Dict[int, tuple] = {}           # slot -> (vid, pid) from XInput itself
         for slot in range(4):
             state = XINPUT_STATE()
             if self._dll.XInputGetState(slot, ctypes.byref(state)) != ERROR_SUCCESS:
@@ -308,6 +371,11 @@ class XInputProvider(Provider):
                               f"level={blevel}")
             res = interpret(btype, blevel, self._last.get(slot)) if rc == ERROR_SUCCESS else None
             slots.append((slot, res))
+            ids = slot_ids(self._caps_ex, slot)
+            if ids is not None:
+                ids_by_slot[slot] = ids
+            self._diag.append(f"[XInput] slot {slot}: id " + (f"{ids[0]:04x}:{ids[1]:04x}" if ids
+                                                              else "not available"))
         self._record_connections(frozenset(slot for slot, _ in slots))
         if not slots:
             self._diag.append("[XInput] no controllers connected")
@@ -359,6 +427,38 @@ class XInputProvider(Provider):
             len(slots) == 1 and len(all_reports) == 1
             and (all_reports[0].vid, all_reports[0].pid) == (eightbitdo_3c.VID, eightbitdo_3c.PID)
         )
+        # With a second pad on the PC the one-slot rule above never holds, and the 3C+
+        # lost its level (#553: an Xbox pad on its own dongle next to it). XInput's own
+        # per-slot id names the slot exactly: the dongle's id in exactly one slot is
+        # that slot's pad, whatever else is connected. The dongle serves one pad, so
+        # its answer belongs to that slot alone.
+        three_c = (eightbitdo_3c.VID, eightbitdo_3c.PID)
+        id_3c = [s for s, _ in slots if ids_by_slot.get(s) == three_c]
+        slot_3c = (id_3c[0] if len(id_3c) == 1
+                   else slots[0][0] if single_3c else None)
+        reading_3c = None
+        if slot_3c is not None:
+            try:
+                reading_3c = eightbitdo_3c.read_connected(self._diag)
+            except Exception as e:         # a broken pad path must not blind XInput
+                self._diag.append(f"[8BitDo Ultimate 3C+] {e}")
+        # The same per-slot id pairs a Microsoft pad's Windows.Gaming.Input report with
+        # its slot when several pads are connected: only when exactly one slot carries
+        # that id and exactly one report does. Otherwise the XInput level stays. Other
+        # vendors are left out: their reports can be constants (GameSir's 100/1000, #665).
+        rep_by_slot: Dict[int, object] = {}
+        if len(slots) > 1:
+            for s, _ in slots:
+                ids = ids_by_slot.get(s)
+                if ids is None or ids[0] != MICROSOFT_VID:
+                    continue
+                if sum(1 for v in ids_by_slot.values() if v == ids) != 1:
+                    continue
+                same = [r for r in all_reports if (r.vid, r.pid) == ids]
+                if len(same) == 1:
+                    rep_by_slot[s] = same[0]
+                    self._diag.append(f"[XInput] slot {s}: Windows.Gaming.Input report "
+                                      f"{ids[0]:04x}:{ids[1]:04x} paired by the slot's id")
         reports = [r for r in all_reports if r.vid in NAMED_VIDS or r.vid == FLYDIGI_VID
                    or (single_beitong and (r.vid, r.pid) == BEITONG_IDS)]
         # A third-party Xbox-protocol pad can report a real Windows.Gaming.Input
@@ -432,11 +532,6 @@ class XInputProvider(Provider):
                     vendor_reading = eightbitdo_ultimate2.read_connected(self._diag)
                 except Exception as e:     # a broken pad path must not blind XInput
                     self._diag.append(f"[8BitDo Ultimate 2] {e}")
-            elif single_3c:
-                try:
-                    vendor_reading = eightbitdo_3c.read_connected(self._diag)
-                except Exception as e:     # a broken pad path must not blind XInput
-                    self._diag.append(f"[8BitDo Ultimate 3C+] {e}")
 
         # separately: one of them failing must not blind the other
         try:
@@ -470,7 +565,25 @@ class XInputProvider(Provider):
         charging_unknown = set()
         vader4 = flydigi_hid_present(hid_devices)
         for n, (slot, res) in enumerate(slots):
+            if slot == slot_3c:
+                # the 3C+ (#553): its dongle's answer, or no level - never XInput's
+                # "wired" or Windows' 1000/1000 placeholder
+                name = reading_3c.name if reading_3c is not None else eightbitdo_3c.NAME
+                charging_unknown.add(slot)
+                if reading_3c is None:
+                    self._diag.append(f"[XInput] slot {slot}: the 8BitDo pad did not answer its "
+                                      "dongle (on its cable, or switched off): no level")
+                    connected.append((slot, name, None, False,
+                                      "connected, battery level not reported"))
+                    presentation[slot] = ("state.unreported", {})
+                    continue
+                self._waiting.pop(slot, None)
+                self._last[slot] = reading_3c.level
+                connected.append((slot, name, reading_3c.level, False, reading_3c.approx))
+                continue
             rep = reports[n] if n < len(reports) and reports[n].level is not None else None
+            if rep is None and slot in rep_by_slot and rep_by_slot[slot].level is not None:
+                rep = rep_by_slot[slot]
             if single_beitong or single_gamesir:
                 if rep is not None and rep.placeholder:
                     rep = None
@@ -494,6 +607,9 @@ class XInputProvider(Provider):
                 self._diag.append(f"[XInput] slot {slot}: connected over Bluetooth "
                                   "(from the device paths)")
             name = single_pad_name or (rep.name if rep and rep.name else None) or base_name
+            if len(slots) > 1 and not (rep and rep.name) and slot in ids_by_slot:
+                # several pads: the slot's own id may still name its vendor
+                name = VENDOR_NAMES.get(ids_by_slot[slot][0], name)
             if len(slots) > 1 and res is not None and res[1]:
                 # A receiver may report XInput's wired/no-battery type for a
                 # wireless pad. Without a proven WGI-to-slot identity, neither
@@ -502,7 +618,7 @@ class XInputProvider(Provider):
                 presentation[slot] = ("state.unreported", {})
                 charging_unknown.add(slot)
                 continue
-            if (single_ultimate2 or single_3c) and vendor_reading is None:
+            if single_ultimate2 and vendor_reading is None:
                 # #520: in XInput mode the Ultimate 2 publishes its level only through
                 # its dongle's vendor query. With no answer - on its cable, or switched
                 # off - Windows has nothing but its 1000/1000 placeholder and XInput's
@@ -595,8 +711,10 @@ class XInputProvider(Provider):
             presentation[slot] = ("state.pending", {})
 
         out: List[DeviceStatus] = []
+        names = [c[1] for c in connected]
         for n, (slot, name, level, charging, approx) in enumerate(connected):
-            if len(connected) > 1:
+            if names.count(name) > 1:
+                # only pads that would otherwise share a name get a number
                 name = f"{name} {n + 1}"
             ui_message, ui_params = presentation.get(slot, ("", {}))
             out.append(DeviceStatus(f"xinput:{slot}", name, level, charging, True, "xinput", approx,

@@ -19,7 +19,9 @@ and the project follows [Semantic Versioning](https://semver.org/).
   vendor's own status report (#616).
 - 8BitDo Ultimate 3C+ on its 2.4 GHz dongle (`2dc8:2069`): the level is asked
   from the dongle with the query 8BitDo's own V2 software sends, so the pad
-  that showed "battery level not reported" now has a percentage (#553).
+  that showed "battery level not reported" now has a percentage (#553). With a
+  second pad connected, each XInput slot is identified by its own id, so the 3C+
+  keeps its level and the other pad its name.
 
 - Sony PULSE Elite battery display via the PlayStation Link USB adapter
   (`054C:0ECC`), without replacing the Windows HID driver.

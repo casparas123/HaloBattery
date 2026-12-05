@@ -270,5 +270,153 @@ class Ultimate3cTest(ProviderTest):
         self.assertEqual([], asked)
 
 
+class IdentifiedFakeDll(FakeDll):
+    """FakeDll plus XInputGetCapabilitiesEx: ids {slot: (vid, pid)}."""
+
+    def __init__(self, slots, ids):
+        super().__init__(slots)
+        self.ids = ids
+
+    def XInputGetCapabilitiesEx(self, reserved, slot, flags, caps_ref):
+        if reserved != 1 or flags != 0 or slot not in self.ids:
+            return 1167
+        caps = caps_ref._obj
+        caps.VendorId, caps.ProductId = self.ids[slot]
+        return X.ERROR_SUCCESS
+
+
+class TwoPadsWith3cTest(ProviderTest):
+    """#553 test build 1: with an Xbox pad on its own dongle next to the 3C+, the 3C+
+    lost its level (the one-slot rule). XInput's own per-slot id pairs them exactly."""
+
+    C3 = (0x2DC8, 0x2069)
+    XBOX = (0x045E, 0x0B12)
+
+    def setUp(self):
+        super().setUp()
+        from providers.eightbitdo_3c import Reading
+        self.asked = []
+        X.eightbitdo_3c.read_connected = lambda diag: (self.asked.append(1)
+                                                       or Reading("8BitDo Ultimate 3C+", 56))
+
+    def poll_ids(self, slots, ids, reports):
+        X.load_xinput = lambda: IdentifiedFakeDll(slots, ids)
+        X.hidlist = types.SimpleNamespace(enumerate=lambda vid=0: [],
+                                          interface_paths=lambda: frozenset())
+        X.wgi.query = lambda diag: list(reports)
+        p = X.XInputProvider()
+        return p, p.poll()
+
+    def table(self, res):
+        return [(r.key, r.name, r.level) for r in res]
+
+    def test_3c_in_slot_0_and_xbox_in_slot_1(self):
+        p, res = self.poll_ids({0: (X.TYPE_WIRED, 0), 1: (X.TYPE_NIMH, 2)},
+                               {0: self.C3, 1: self.XBOX},
+                               [wgi_report(*self.C3, 1000, 1000), wgi_report(*self.XBOX, 800, 1000)])
+        self.assertEqual(self.table(res), [("xinput:0", "8BitDo Ultimate 3C+", 56),
+                                           ("xinput:1", "Xbox controller", 80)])
+        self.assertEqual(len(self.asked), 1)
+        self.assertIn("[XInput] slot 0: id 2dc8:2069", p.diagnostics())
+        self.assertIn("[XInput] slot 1: id 045e:0b12", p.diagnostics())
+
+    def test_xbox_in_slot_0_and_3c_in_slot_1_with_reports_in_either_order(self):
+        for reports in ([wgi_report(*self.C3, 1000, 1000), wgi_report(*self.XBOX, 800, 1000)],
+                        [wgi_report(*self.XBOX, 800, 1000), wgi_report(*self.C3, 1000, 1000)]):
+            _p, res = self.poll_ids({0: (X.TYPE_NIMH, 2), 1: (X.TYPE_WIRED, 0)},
+                                    {0: self.XBOX, 1: self.C3}, reports)
+            self.assertEqual(self.table(res), [("xinput:0", "Xbox controller", 80),
+                                               ("xinput:1", "8BitDo Ultimate 3C+", 56)])
+
+    def test_the_xbox_level_never_carries_the_8bitdo_name(self):
+        # the reporter's symptom: the Xbox pad's percentage under the 8BitDo's name
+        _p, res = self.poll_ids({0: (X.TYPE_NIMH, 2), 1: (X.TYPE_WIRED, 0)},
+                                {0: self.XBOX, 1: self.C3}, [wgi_report(*self.XBOX, 800, 1000)])
+        self.assertEqual([r.level for r in res if "8BitDo" in r.name], [56])
+
+    def test_the_3c_without_an_answer_has_no_level_and_the_xbox_keeps_its_own(self):
+        X.eightbitdo_3c.read_connected = lambda diag: None
+        _p, res = self.poll_ids({0: (X.TYPE_WIRED, 0), 1: (X.TYPE_NIMH, 2)},
+                                {0: self.C3, 1: self.XBOX},
+                                [wgi_report(*self.C3, 1000, 1000), wgi_report(*self.XBOX, 800, 1000)])
+        self.assertEqual(self.table(res), [("xinput:0", "8BitDo Ultimate 3C+", None),
+                                           ("xinput:1", "Xbox controller", 80)])
+        self.assertFalse(res[0].charging)
+
+    def test_without_ids_two_pads_stay_as_before(self):
+        # an XInput without the call (or a failing one): no slot is identified, the
+        # dongle is not asked and no 8BitDo name or level is given to either slot
+        _p, res = self.poll_ids({0: (X.TYPE_WIRED, 0), 1: (X.TYPE_NIMH, 2)}, {},
+                                [wgi_report(*self.C3, 1000, 1000), wgi_report(*self.XBOX, 800, 1000)])
+        self.assertEqual(self.table(res), [("xinput:0", "Gamepad 1", None),
+                                           ("xinput:1", "Gamepad 2", 55)])
+        self.assertEqual(self.asked, [])
+
+    def test_one_slot_without_ids_still_uses_the_one_report_rule(self):
+        _p, res = self.poll_ids({0: (X.TYPE_WIRED, 0)}, {}, [wgi_report(*self.C3, 1000, 1000)])
+        self.assertEqual(self.table(res), [("xinput:0", "8BitDo Ultimate 3C+", 56)])
+
+    def test_one_slot_whose_id_is_not_the_dongle_keeps_the_one_report_rule(self):
+        # if XInput gives the 3C+ a generic id, build 1's behaviour stays
+        _p, res = self.poll_ids({0: (X.TYPE_WIRED, 0)}, {0: (0x045E, 0x028E)},
+                                [wgi_report(*self.C3, 1000, 1000)])
+        self.assertEqual([r.level for r in res], [56])
+
+    def test_two_identical_xbox_ids_are_not_paired_with_reports(self):
+        _p, res = self.poll_ids({0: (X.TYPE_NIMH, 2), 1: (X.TYPE_NIMH, 3)},
+                                {0: self.XBOX, 1: self.XBOX},
+                                [wgi_report(*self.XBOX, 800, 1000), wgi_report(*self.XBOX, 300, 1000)])
+        self.assertEqual(self.table(res), [("xinput:0", "Xbox controller 1", 55),
+                                           ("xinput:1", "Xbox controller 2", 100)])
+        self.assertEqual(self.asked, [])
+
+    def test_an_xbox_id_without_its_report_keeps_the_xinput_level(self):
+        _p, res = self.poll_ids({0: (X.TYPE_WIRED, 0), 1: (X.TYPE_NIMH, 2)},
+                                {0: self.C3, 1: self.XBOX}, [wgi_report(*self.C3, 1000, 1000)])
+        self.assertEqual(self.table(res)[1], ("xinput:1", "Xbox controller", 55))
+
+    def test_another_vendors_report_is_not_paired(self):
+        # GameSir's Windows report is a constant in some modes (#665): XInput level stays
+        gs = (0x3537, 0x6701)
+        _p, res = self.poll_ids({0: (X.TYPE_WIRED, 0), 1: (X.TYPE_NIMH, 2)},
+                                {0: self.C3, 1: gs},
+                                [wgi_report(*self.C3, 1000, 1000), wgi_report(*gs, 100, 1000)])
+        self.assertEqual(self.table(res)[1], ("xinput:1", "GameSir controller", 55))
+
+    def test_a_dongle_id_in_two_slots_identifies_neither(self):
+        _p, res = self.poll_ids({0: (X.TYPE_WIRED, 0), 1: (X.TYPE_WIRED, 0)},
+                                {0: self.C3, 1: self.C3}, [])
+        self.assertEqual(self.asked, [])
+        self.assertEqual([r.level for r in res], [None, None])
+
+
+class SlotIdsTest(unittest.TestCase):
+    def test_struct_layout_matches_sdl(self):
+        # XINPUT_CAPABILITIES is 20 bytes; VendorId at 20, ProductId at 22, total 32
+        self.assertEqual(X.ctypes.sizeof(X.XINPUT_CAPABILITIES), 20)
+        self.assertEqual(X.XINPUT_CAPABILITIES_EX.VendorId.offset, 20)
+        self.assertEqual(X.XINPUT_CAPABILITIES_EX.ProductId.offset, 22)
+        self.assertEqual(X.ctypes.sizeof(X.XINPUT_CAPABILITIES_EX), 32)
+
+    def test_failure_or_a_zero_vendor_is_no_identity(self):
+        self.assertIsNone(X.slot_ids(None, 0))
+        self.assertIsNone(X.slot_ids(lambda *a: 1167, 0))
+        self.assertIsNone(X.slot_ids(lambda *a: 0, 0))           # VendorId left at 0
+
+        def boom(*a):
+            raise OSError("access violation")
+        self.assertIsNone(X.slot_ids(boom, 0))
+
+    def test_a_double_without_the_call_has_none(self):
+        self.assertIsNone(X.capabilities_ex(FakeDll({})))
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_the_real_xinput_has_the_ordinal(self):
+        dll = X.load_xinput()
+        if dll is None:
+            self.skipTest("no xinput")
+        self.assertIsNotNone(X.capabilities_ex(dll))
+
+
 if __name__ == "__main__":
     unittest.main()

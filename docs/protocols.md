@@ -1341,8 +1341,21 @@ The idle dongle re-enumerates as `2dc8:207d`, so no collection is found when the
 is off or in Bluetooth mode. There is no charging flag - on a wall charger only the
 battery byte and the CRC changed - so the charging state stays unknown and no ring is
 drawn. Only the `ffa0:0001` collection is opened: the pad's XInput collection is never
-touched, and the pairing rule is the one used for the Ultimate 2 (one XInput slot whose
-one Windows.Gaming.Input report is this dongle). Confirmed on hardware in #553.
+touched. Confirmed on hardware in #553 with the pad on its own.
+
+**Which XInput slot is the 3C+.** The first test build used the Ultimate 2's rule: one
+XInput slot whose one Windows.Gaming.Input report is this dongle. With an Xbox pad on its
+own dongle next to it that rule never holds, and the reporter saw the 3C+ lose its level.
+Windows.Gaming.Input's report order is not the XInput slot order (#523 review), so the
+slot is identified by XInput itself: `xinput1_4.dll` export ordinal 108,
+`XInputGetCapabilitiesEx(1, slot, 0, &caps)`, returns the slot's own vendor and product
+id after the 20-byte `XINPUT_CAPABILITIES` (layout and call from SDL,
+`src/core/windows/SDL_xinput.h` and `src/joystick/windows/SDL_xinputjoystick.c`, zlib
+licence). Exactly one slot with `2dc8:2069` is the 3C+ and gets the dongle's answer; a
+Microsoft pad whose id is in exactly one slot and exactly one report is paired with that
+report, and a slot's vendor id names it ("Xbox controller"). Without the call, or with no
+unique id, the one-slot rule above still applies. Diagnostics print each slot's id.
+Two pads at once are not yet confirmed on hardware.
 
 ### Corsair SABRE v3 PRO Ultralight
 

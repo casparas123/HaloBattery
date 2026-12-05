@@ -21,6 +21,8 @@ from providers import wlmouse as W  # noqa: E402
 RECEIVER_PID = 0xA880                    # Beast X Max, the confirmed one
 SWORD_X_PID = 0xA878                     # Sword X 8K receiver, #603's 1.17 diagnostic
 CABLE_PID = 0xA881                       # Beast X Max cable, owner's diagnostic
+MINI_PID = 0xA885                        # Beast X Mini receiver, #658's capture
+MINI_CABLE_PID = 0xA886                  # its cable (BatteryHub wlmouse.rs, its #4)
 UNKNOWN_PID = 0xA882                     # must never receive the feature query
 
 
@@ -136,6 +138,12 @@ class ParseTest(unittest.TestCase):
         reply = bytes.fromhex("00 a1 00 02 02 00 83 00 2b 00 00 00")
         self.assertEqual(W.parse_feature(reply), (43, False))
 
+    def test_captured_beast_x_mini_receiver_reply(self):
+        # Literal bytes from the #658 reporter's hidapi run (a885 iface=2 ffff:0000),
+        # independent of feature_reply() and W.QUERY.
+        reply = bytes.fromhex("00 a1 00 02 02 00 83 00 3c")
+        self.assertEqual(W.parse_feature(reply), (60, False))
+
     def test_feature_reply(self):
         self.assertEqual(W.parse_feature(feature_reply(90, 1)), (90, True))
         self.assertEqual(W.parse_feature(feature_reply(0, 0)), (0, False))
@@ -155,7 +163,7 @@ class PollTest(ProviderTest):
     def test_each_listed_pid_receives_only_the_documented_query(self):
         # Literal identities/bytes from devices.py and the owner's cable
         # diagnostic, not W.KNOWN/QUERY.
-        for pid in (0xA887, 0xA868, 0xA880, 0xA881, 0xA856, 0xA860, 0xA861):
+        for pid in (0xA887, 0xA868, 0xA880, 0xA881, 0xA856, 0xA860, 0xA861, 0xA885, 0xA886):
             with self.subTest(pid=pid):
                 puck = FakePuck(feature=feature_reply(85, 0))
                 res = self.poll([entry(pid, 2)], {path_for(pid, 2): puck})
@@ -218,6 +226,33 @@ class PollTest(ProviderTest):
         self.assertEqual(receiver.sends, 2)
         self.assertEqual([(r.key, r.name) for r in (wireless, charging, unplugged)],
                          [("wlmouse", "WLmouse Beast X Max")] * 3)
+
+    def test_the_beast_x_mini_receiver_is_read_and_named(self):
+        # 1.18.0 sent nothing to 36A7:A885 ("WLmouse mini receiver"), which is not
+        # in the allowlist; the reporter's own query got 60 % on interface 2 (#658).
+        puck = FakePuck(feature=bytes.fromhex("00 a1 00 02 02 00 83 00 3c"))
+        others = {path_for(MINI_PID, 1): FakePuck()}
+        [res] = self.poll([entry(MINI_PID, 1, usage_page=0xFFFF, usage=0x0001,
+                                 product="WLmouse mini receiver"),
+                           entry(MINI_PID, 2, product="WLmouse mini receiver")],
+                          {path_for(MINI_PID, 2): puck, **others})
+        self.assertEqual((res.key, res.name, res.level, res.charging, res.online),
+                         ("wlmouse", "WLmouse Beast X Mini", 60, False, True))
+        self.assertEqual(puck.sends, 1)
+        self.assertEqual(others[path_for(MINI_PID, 1)].sends, 0)   # only ffff:0000
+
+    def test_beast_x_mini_receiver_and_cable_share_one_icon(self):
+        receiver = FakePuck(feature=feature_reply(60, 0))
+        cable = FakePuck(feature=feature_reply(62, 1))
+        receiver_info = entry(MINI_PID, 2, product="WLmouse mini receiver")
+        cable_info = entry(MINI_CABLE_PID, 2, product="WLmouse Beast X Mini")
+        pucks = {receiver_info["path"]: receiver, cable_info["path"]: cable}
+        [wireless] = self.poll([receiver_info], pucks)
+        self.assertEqual((wireless.level, wireless.charging), (60, False))
+        [charging] = self.poll([receiver_info, cable_info], pucks)
+        self.assertEqual((charging.key, charging.name, charging.level, charging.charging),
+                         ("wlmouse", "WLmouse Beast X Mini", 62, True))
+        self.assertEqual(receiver.sends, 1)   # the cable is charging: receiver skipped
 
     def test_beast_g_receiver_and_cable_share_one_icon(self):
         # 36A7:A860 is the Beast G 8K receiver and A861 its cable (BatteryHub's

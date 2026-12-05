@@ -39,13 +39,15 @@ KNOWN = {
     0xA880: "WLmouse Beast X Max",          # 8K receiver, confirmed on hardware
     0xA881: "WLmouse Beast X Max",          # USB cable, owner capture above
     0xA878: "WLmouse Sword X 8K",           # 8K receiver, 1.17 diagnostics in #603
+    0xA885: "WLmouse Beast X Mini",         # "WLmouse mini receiver", reporter capture in #658
+    0xA886: "WLmouse Beast X Mini",         # USB cable (BatteryHub wlmouse.rs, its #4)
     0xA856: "WLmouse Beast X V2",           # 8K receiver (BatteryHub wlmouse.cpp)
     0xA860: "WLmouse Beast G",              # 8K receiver
     0xA861: "WLmouse Beast G",              # USB cable
 }
 
 # receiver PIDs (a mouse on the cable shows up in Windows with its own PID)
-RECEIVERS = {0xA887, 0xA868, 0xA880, 0xA878, 0xA856, 0xA860}
+RECEIVERS = {0xA887, 0xA868, 0xA880, 0xA878, 0xA856, 0xA860, 0xA885}
 
 QUERY = [0x00, 0x00, 0x02, 0x02, 0x00, 0x83]
 

@@ -158,6 +158,9 @@ and the project follows [Semantic Versioning](https://semver.org/).
   "Xbox One Game Controller" (`2c16:a2b3`) reported 70 % while Halo showed
   "not reported yet"; confirmed on that controller in the test build (#596).
 
+- WLmouse Beast X Mini on its mini receiver (`36A7:A885`) and its cable (`A886`):
+  1.18.0 never asked this receiver, so the mouse had no icon. Same battery query
+  as the other WLmouse receivers; the reporter's own query read 60 % (#658).
 - WLmouse Sword X 8K receiver (`36A7:A878`): ask it for the battery again.
   1.18.0 limited the feature query to the Beast X identities, and this
   receiver sends no heartbeat of its own, so the mouse disappeared from the

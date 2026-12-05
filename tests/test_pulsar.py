@@ -667,6 +667,34 @@ class PulsarTest(unittest.TestCase):
                          (d.key, d.name, d.level))
         self.assertTrue(d.charging)
 
+    def test_the_vgn_dragonfly_f2_mastergt_receiver_is_read(self):
+        # #664: 391d:102d 'Compx' / 'Dragonfly F2 MasterGT' lists ff02:0002 on interface
+        # 1; VGN's web driver reads it with the command 0x04 frame on report 8
+        bus = self.one_receiver(vid=0x391D, pid=0x102D, replies=[reply(22, 0, 3610)])
+        [d] = P.PulsarProvider().poll()
+        self.assertEqual(("pulsar:391d102d", "VGN Dragonfly F2 MasterGT (2.4 GHz)", 22, False,
+                          "mouse"), (d.key, d.name, d.level, d.charging, d.kind))
+        self.assertEqual([(0xFF02, 0x0002)], bus.written())
+        [sent] = [c.sent for c in bus.cols if c.sent]
+        self.assertEqual([0x08, 0x04] + [0x00] * 14 + [0x49], sent[0][:17])
+
+    def test_the_vgn_dragonfly_f2_mastergt_cable_keeps_the_receiver_icon(self):
+        dongle = FakeBus(0x391D, 0x102D, [reply(22, 0, 3610)])
+        buses = [dongle]
+        self.use_buses(buses)
+        provider = P.PulsarProvider()
+        [d] = provider.poll()
+        self.assertEqual(("pulsar:391d102d", 22, False, True),
+                         (d.key, d.level, d.charging, d.online))
+        buses[:] = [dongle, FakeBus(0x391D, 0x1032, [reply(23, 1, 4010)])]
+        [d] = provider.poll()
+        self.assertEqual(("pulsar:391d102d", "VGN Dragonfly F2 MasterGT (wired)", 23, True),
+                         (d.key, d.name, d.level, d.charging))
+        buses[:] = [dongle]
+        [d] = provider.poll()
+        self.assertEqual(("pulsar:391d102d", "VGN Dragonfly F2 MasterGT (2.4 GHz)", False),
+                         (d.key, d.name, d.charging))
+
     def test_the_vendor_control_collection_is_the_one_that_gets_the_request(self):
         bus = self.one_receiver(replies=[reply(64)])
         P.PulsarProvider().poll()

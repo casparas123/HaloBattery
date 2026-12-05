@@ -270,13 +270,22 @@ PIDS: Dict[int, Dict[int, str]] = {
     0x33E4: {
         0x3854: "G-Wolves mouse (8K receiver)",
     },
+    # VGN's own web driver (drive.vgnlab.com.cn, index-BFYPxQtu.js) lists both ids as
+    # "Dragonfly F2 MasterGT", type "vgn-y2", on usage page 0xFF02 usage 2, report 8, and
+    # drives that type with the same command 0x04 frame and 0x55-minus-the-sum checksum
+    # (#664; the receiver is 0x102D, the mouse on its cable 0x1032)
+    0x391D: {
+        0x102D: "VGN Dragonfly F2 MasterGT (2.4 GHz)",
+        0x1032: "VGN Dragonfly F2 MasterGT (wired)",
+    },
 }
 
 # cable key -> its receiver's key: one mouse on either transport, reported under the
 # receiver's key so the tray keeps one icon across a plug or unplug (docstring)
 RECEIVER_OF: Dict[str, str] = {"pulsar:3554f58c": "pulsar:3554f58a",
                                "pulsar:373b1273": "pulsar:3554f58a",
-                               "pulsar:3554fb2d": "pulsar:3554f5bc"}
+                               "pulsar:3554fb2d": "pulsar:3554f5bc",
+                               "pulsar:391d1032": "pulsar:391d102d"}
 
 # ids whose pictogram is not a mouse: the Compx exchange is shared with keyboards,
 # and the AULA F75's receiver publishes the same ff02:0002 collection (#247)

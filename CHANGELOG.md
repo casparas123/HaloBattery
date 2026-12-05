@@ -8,6 +8,10 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- VGN Dragonfly F2 MasterGT on its 2.4 GHz receiver (`391d:102d`) and on its cable
+  (`391d:1032`, one icon with the receiver), read with the Compx power frame that VGN's
+  own web driver uses for both ids (#664).
+
 - FlyDigi Vader 5 Pro: standalone HID battery polling when no XInput slot is
   connected, including when the XInput interface is disabled for Steam Input
   (#614). Silent endpoints pause for 15 seconds between attempts; shorter device

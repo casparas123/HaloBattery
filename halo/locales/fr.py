@@ -123,6 +123,7 @@ MESSAGES = {
     "provider.pslink": "PULSE Explore / PULSE Elite",
     "provider.nuphy": "Claviers NuPhy",
     "provider.darkrim": "DARKRIM SHADOW",
+    "provider.jieli_headset": "Jieli 2.4 GHz headsets (ONIKUMA B2)",
     "provider.atk_extra": "Casques ATK, Z87 et 8K Nano",
     "provider.crociris": "Souris CROCIRIS X7",
     "provider.scyrox": "Scyrox V12M",

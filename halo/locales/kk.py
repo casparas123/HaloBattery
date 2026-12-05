@@ -115,6 +115,7 @@ MESSAGES = {
     'provider.pslink': 'PULSE Explore / PULSE Elite',
     'provider.nuphy': 'NuPhy пернетақталары',
     'provider.darkrim': 'DARKRIM SHADOW',
+    'provider.jieli_headset': 'Jieli 2.4 GHz headsets (ONIKUMA B2)',
     'provider.atk_extra': 'ATK құлаққаптары, Z87 және 8K Nano',
     'provider.crociris': 'CROCIRIS X7 тінтуірлері',
     'provider.scyrox': 'Scyrox V12M',

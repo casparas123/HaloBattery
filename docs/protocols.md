@@ -2450,6 +2450,21 @@ for the matching sequence; startup notifications arrive first and are ignored.
 BatteryHub measured coarse 10 % steps and confirmed charging at 90 %; the
 parser does not round. Source: BatteryHub `docs/darkrim.md`.
 
+### ONIKUMA B2 (Jieli 2.4 GHz dongle)
+
+`providers/jieli_headset.py`. The ONIKUMA B2 dongle (`3634:4155`, "GAMING HEADSET B2",
+manufacturer "Jieli Technology") exposes the same Jieli layout as the DARKRIM SHADOW:
+interface 3, usage `FF02:0002`, 64-byte unnumbered reports (65 with report id 0).
+It does not answer the Pulsar/Compx `08 04` power query (#657). The reader sends
+only the battery GET (TLV `0x01`) of the DARKRIM frame described above, in up to
+three forms per poll and stopping at the first answer: the BatteryHub form
+(`sub 01`, `more 01`, dongle side `0x10`), then the form documented by
+yszyszysz233/2.4G-battery-viewer `darkrim_proto.py` (`sub 02`, `more 00`) on the
+dongle side `0x10` and the headset side `0x11`. A CRC-valid frame echoing the
+sequence with TLV `0x01` is read as DARKRIM's value (bit 7 charging, bits 0..6
+percent). Unverified: no B2 reply has been seen yet; every reply is logged in
+Diagnostics.
+
 ### Pulsar X2 V3, Feinmann and ZYWOO
 
 - **Sonix family, `3710:5402` X2 V3 1K, `5403` X2 V3 Mini 8K, `3402` Mini

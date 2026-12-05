@@ -8,6 +8,9 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- ONIKUMA B2 on its Jieli 2.4 GHz dongle (`3634:4155`): the DARKRIM battery GET on
+  the dongle's `ff02:0002` collection, read-only and unverified on hardware (#657).
+
 - FlyDigi Vader 5 Pro: standalone HID battery polling when no XInput slot is
   connected, including when the XInput interface is disabled for Steam Input
   (#614). Silent endpoints pause for 15 seconds between attempts; shorter device

@@ -92,7 +92,8 @@ class PollTests(unittest.TestCase):
         provider = J.JieliHeadsetProvider()
         with mock.patch.object(J.hidlist, "enumerate", return_value=infos), \
                 mock.patch.object(J.hid, "device", return_value=dev), \
-                mock.patch.object(J, "DEADLINE_S", 0.05):
+                mock.patch.object(J, "DEADLINE_S", 0.05), \
+                mock.patch.object(J, "LISTEN_ONLY", False):
             return provider.poll(), provider
 
     def test_first_form_answer_gives_a_level_and_stops(self):
@@ -139,9 +140,79 @@ class PollTests(unittest.TestCase):
         provider._last = (55, True, J.time.time())
         with mock.patch.object(J.hidlist, "enumerate", return_value=[info()]), \
                 mock.patch.object(J.hid, "device", return_value=FakeDevice()), \
-                mock.patch.object(J, "DEADLINE_S", 0.05):
+                mock.patch.object(J, "DEADLINE_S", 0.05), \
+                mock.patch.object(J, "LISTEN_ONLY", False):
             out = provider.poll()
         self.assertEqual([(55, False, False)], [(s.level, s.charging, s.online) for s in out])
+
+
+class ScriptedDevice(FakeDevice):
+    """Returns the scripted reports one per read, then silence."""
+
+    def __init__(self, reports):
+        super().__init__()
+        self.reports = list(reports)
+
+    def read(self, size, timeout):
+        return self.reports.pop(0) if self.reports else []
+
+
+class ListenOnlyTests(unittest.TestCase):
+    def run_listen(self, dev, infos=None, listen_s=0.2):
+        provider = J.JieliHeadsetProvider()
+        with mock.patch.object(J.hidlist, "enumerate", return_value=infos or [info()]), \
+                mock.patch.object(J.hid, "device", return_value=dev), \
+                mock.patch.object(J, "LISTEN_S", listen_s), \
+                mock.patch.object(J, "LISTEN_READ_MS", 1):
+            first = provider.poll()
+            if provider._listener is not None:
+                provider._listener.join(5)
+            second = provider.poll()
+        return first, second, provider
+
+    def test_listen_only_is_the_default_and_writes_nothing(self):
+        self.assertTrue(J.LISTEN_ONLY)
+        dev = ScriptedDevice([bytes([0, 0xFE, 1, 0x10]) + bytes(61)])
+        first, second, provider = self.run_listen(dev)
+        self.assertEqual(([], []), (first, second))
+        self.assertEqual([], dev.writes)
+        self.assertTrue(dev.closed)
+
+    def test_every_report_is_counted_and_each_shape_logged_once(self):
+        a = bytes([0, 0xAA, 0x01]) + bytes(62)
+        b = bytes([0, 0xBB, 0x02]) + bytes(62)
+        dev = ScriptedDevice([a, a, b, a])
+        _, _, provider = self.run_listen(dev)
+        text = "\n".join(provider.diagnostics())
+        self.assertIn("finished", text)
+        self.assertIn("4 report(s), 2 different", text)
+        self.assertEqual(1, text.count("00 aa 01"))
+        self.assertEqual(1, text.count("00 bb 02"))
+
+    def test_the_listener_is_started_once_per_run(self):
+        dev = ScriptedDevice([])
+        provider = J.JieliHeadsetProvider()
+        with mock.patch.object(J.hidlist, "enumerate", return_value=[info()]), \
+                mock.patch.object(J.hid, "device", return_value=dev) as make, \
+                mock.patch.object(J, "LISTEN_S", 0.1), \
+                mock.patch.object(J, "LISTEN_READ_MS", 1):
+            provider.poll()
+            provider._listener.join(5)
+            provider.poll()
+            provider.poll()
+        self.assertEqual(1, make.call_count)
+
+    def test_an_open_failure_is_reported(self):
+        class Refuses(FakeDevice):
+            def open_path(self, path):
+                raise OSError("access denied")
+        _, _, provider = self.run_listen(Refuses())
+        self.assertIn("open failed: access denied", "\n".join(provider.diagnostics()))
+
+    def test_without_the_dongle_nothing_is_opened(self):
+        dev = ScriptedDevice([])
+        _, _, provider = self.run_listen(dev, infos=[info(pid=0x1234)])
+        self.assertIsNone(provider._listener)
 
 
 if __name__ == "__main__":

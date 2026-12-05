@@ -26,9 +26,17 @@ Any CRC-valid frame echoing the sequence is accepted if it carries TLV 0x01;
 the value is read as DARKRIM's (bit 7 charging, bits 0..6 percent, 0-100).
 Every reply is written to Diagnostics so a silent or different answer can be
 told apart. Nothing else (name, EQ, firmware, settings) is asked or written.
+
+Test build 2 (#657): all three GETs went unanswered on the reporter's B2, and
+BatteryHub lists this dongle as having no documented battery query. So by
+default (``LISTEN_ONLY``) nothing is written at all: the collection is opened
+once, read for ``LISTEN_S`` seconds, and every report the dongle sends on its
+own is kept for Diagnostics, to see whether the headset pushes its level when
+it changes, is switched on or off, or starts charging.
 """
 from __future__ import annotations
 
+import threading
 import time
 from typing import List, Optional, Tuple
 
@@ -55,6 +63,11 @@ DEADLINE_S = 0.8
 FLUSH_TIMEOUT_MS = 30
 READ_TIMEOUT_MS = 100
 KEEP_S = 300            # a level read earlier stays on a greyed icon this long
+
+LISTEN_ONLY = True
+LISTEN_S = 180
+LISTEN_READ_MS = 500
+LISTEN_KEEP = 60        # reports kept for Diagnostics (first ones, then only new shapes)
 
 KEY = "jieli_headset:36344155"
 FALLBACK_NAME = "Jieli 2.4 GHz headset"
@@ -115,6 +128,56 @@ class JieliHeadsetProvider(Provider):
         self._diag: List[str] = []
         self._sequence = 0
         self._last: Optional[Tuple[int, bool, float]] = None
+        self._listener: Optional[threading.Thread] = None
+        self._listen_lock = threading.Lock()
+        self._listen_log: List[str] = []
+        self._listen_seen = set()
+        self._listen_count = 0
+        self._listen_state = "not started"
+        self._listen_started = 0.0
+
+    def _listen(self, path: bytes) -> None:
+        """Read-only: open the mailbox, read for LISTEN_S, write nothing."""
+        dev = hid.device()
+        try:
+            dev.open_path(path)
+        except (OSError, IOError) as e:
+            with self._listen_lock:
+                self._listen_state = f"open failed: {e}"
+            return
+        try:
+            end = time.monotonic() + LISTEN_S
+            while time.monotonic() < end:
+                r = dev.read(REPORT_LEN + 1, LISTEN_READ_MS)
+                if not r:
+                    continue
+                shown = hexdump(r, 40)
+                with self._listen_lock:
+                    self._listen_count += 1
+                    new_shape = shown not in self._listen_seen
+                    self._listen_seen.add(shown)
+                    if new_shape and len(self._listen_log) < LISTEN_KEEP:
+                        at = time.monotonic() - self._listen_started
+                        self._listen_log.append(f"    +{at:6.1f}s {shown}")
+            with self._listen_lock:
+                self._listen_state = "finished"
+        except (OSError, ValueError) as e:
+            with self._listen_lock:
+                self._listen_state = f"read stopped: {e}"
+        finally:
+            try:
+                dev.close()
+            except Exception:
+                pass
+
+    def _listen_diag(self) -> List[str]:
+        with self._listen_lock:
+            elapsed = min(time.monotonic() - self._listen_started, LISTEN_S) if self._listener else 0
+            lines = [f"  listen-only (nothing is sent): {self._listen_state}, "
+                     f"{elapsed:.0f}/{LISTEN_S} s, {self._listen_count} report(s), "
+                     f"{len(self._listen_seen)} different"]
+            lines += self._listen_log
+        return lines
 
     def _next_sequence(self) -> int:
         self._sequence = self._sequence % 15 + 1
@@ -173,6 +236,15 @@ class JieliHeadsetProvider(Provider):
         self._diag.append(f"[Jieli] {VID:04x}:{PID:04x} '{name}' iface={INTERFACE} ff02:0002 "
                           f"in={d.get('input_report_byte_length')} "
                           f"out={d.get('output_report_byte_length')}")
+        if LISTEN_ONLY:
+            if self._listener is None:
+                self._listen_started = time.monotonic()
+                self._listen_state = "listening"
+                self._listener = threading.Thread(target=self._listen, args=(d["path"],),
+                                                  name="jieli-listen", daemon=True)
+                self._listener.start()
+            self._diag += self._listen_diag()
+            return []
         parsed = self._query(d["path"])
         if parsed is not None:
             level, charging = parsed

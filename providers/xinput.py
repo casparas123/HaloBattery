@@ -22,7 +22,7 @@ import sys
 import time
 from typing import Dict, List, Optional
 
-from . import beitong, eightbitdo_ultimate2, flydigi, gamesir, hidlist, raikiri, wgi
+from . import beitong, eightbitdo_ultimate2, flydigi, gamesir, gamesir_listen665, hidlist, raikiri, wgi
 from .base import DeviceStatus, Provider, log
 
 ERROR_SUCCESS = 0
@@ -277,6 +277,10 @@ class XInputProvider(Provider):
 
     def poll(self) -> List[DeviceStatus]:
         self._diag = []
+        try:                                   # test build only (#665): sends nothing
+            self._diag += gamesir_listen665.diag_lines()
+        except Exception as e:
+            self._diag.append(f"[GameSir 665] {e}")
         self.pending = False
         if self._ensure_dll() is None:
             if sys.platform == "win32":

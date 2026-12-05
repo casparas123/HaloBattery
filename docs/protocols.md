@@ -1329,9 +1329,11 @@ level. Its vendor collection (`ffa0:0001`, output report `0x81`, input report `0
 
 V2 stores byte 21 in a field it never displays, which is why its UI shows no battery for
 this controller and why the earlier read-only probe found nothing. The frame and offsets
-were posted by the reporter of [#553](https://github.com/HeyOkay/HaloBattery/issues/553),
-who read them out of the V2 bundle and confirmed them on hardware: 98 % on the dongle
-against 98 % over Bluetooth, then 89 % against 90 %, with the CRC matching. The answer is
+were posted in [#553](https://github.com/HeyOkay/HaloBattery/issues/553) by @highemissions,
+who read them out of the V2 bundle and checked them on their own controller: 98 % on the
+dongle against 98 % over Bluetooth, then 89 % against 90 %. The reporter's read-only probe
+answered 57 % with the CRC matching, and Halo's test build then showed 56 % on the dongle
+against 56 % over Bluetooth on the reporter's controller. The answer is
 accepted only when the CRC over the declared payload checks out, byte 21 is 1-100, and
 byte 4 is `C0`; report byte 1 may be `04` or `05`, as V2 accepts both and retries.
 

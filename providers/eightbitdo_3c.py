@@ -12,10 +12,11 @@ field and why the read-only probe of the first test build found nothing:
               [18..19] the controller's own PID (the dongle forwards the query)
               [21] battery %, [22..23] firmware x100, [24] beta flag
 
-The frame is from the reporter of #553, who read it out of Ultimate Software V2
+The frame is from @highemissions in #553, who read it out of Ultimate Software V2
 1.38 (`HIDManage.readGamePadNewVersion` -> `Dinput.loadVersion2`, the 0x2069
 case) and confirmed it on hardware: 98 % on the dongle against 98 % over
-Bluetooth, then 89 % against 90 %. Their probe reply also matched the CRC. V2
+Bluetooth, then 89 % against 90 %. The reporter's probe reply matched the CRC, and
+Halo's test build showed 56 % on the dongle against 56 % over Bluetooth. V2
 retries up to five times, so the answer is accepted on report byte 1 = 0x04 or
 0x05.
 

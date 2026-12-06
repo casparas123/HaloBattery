@@ -73,7 +73,8 @@ class ReportLengthTests(unittest.TestCase):
 class NoZeroGateTests(unittest.TestCase):
     def test_no_reader_reads_a_missing_length_as_zero(self):
         pattern = re.compile(r'report_byte_length["\']\)\s*or\s*0\)|'
-                             r'report_byte_length["\'],\s*0\)\s*[<>]')
+                             r'report_byte_length["\'],\s*0\)\s*[<>]|'
+                             r'\.get\(["\'][a-z]+_report_byte_length["\']\)\s*(?:[!=]=|[<>])')  # #696
         offenders = []
         folder = os.path.join(ROOT, "providers")
         for name in sorted(os.listdir(folder)):
@@ -86,7 +87,7 @@ class NoZeroGateTests(unittest.TestCase):
         # barracuda_x only ranks collections with it and falls back to the page match;
         # aula_a7pro and maono only require that no feature report is declared
         self.assertEqual(["aula_a7pro.py:67", "barracuda_x.py:136", "barracuda_x.py:137",
-                          "maono.py:99"], offenders)
+                          "barracuda_x.py:139", "barracuda_x.py:140", "maono.py:99"], offenders)
 
 
 class _Dev:

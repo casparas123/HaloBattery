@@ -144,6 +144,10 @@ and the project follows [Semantic Versioning](https://semver.org/).
   checked report lengths that Windows hidapi never fills in. A missing length is now
   read from Windows' own HID parser (a zero-access open, nothing sent to the device),
   and treated as unknown, not zero, when Windows cannot say either.
+- ZOWIE EC-CW and DW receivers (`04A5:8005` / `8006` / `800A` / `8008`): the same
+  missing-length check meant they were never asked for the battery on Windows; a ZOWIE
+  EC1-DW owner saw no icon and no ZOWIE line in the diagnostics (#696). The diagnostics
+  now list the receiver's collections when the command and reply pair is not found.
 - Identify the next pre-release as 1.18.1 and allow its updater to install the
   stable 1.18.1 when available. Preview What's new uses the bundled changelog.
 - Name the shared Compx receiver (`3554:FA09`) "Compx 2.4 GHz keyboard" instead of

@@ -25,6 +25,7 @@ except ImportError:              # pragma: no cover
 
 from . import hidlist
 from .base import DeviceStatus, Provider, hexdump, log
+from .hidlist import length_is, report_length
 
 VID = 0x04A5
 CW_CABLE = 0x8005
@@ -97,7 +98,7 @@ class ZowieProvider(Provider):
         return out
 
     def _read_cw(self, d) -> Optional[Tuple[int, bool, int]]:
-        if d.get("output_report_byte_length") != 65:
+        if not length_is(d, "output_report_byte_length", 65):
             return None
         if not (d.get("usage_page") == 0x00FF or (d.get("usage_page") or 0) >= 0xFF00):
             return None
@@ -132,14 +133,22 @@ class ZowieProvider(Provider):
     def _read_dw(self, d, pid: int) -> Optional[Tuple[int, bool, int]]:
         # The reply and command live on separate collections; find both by page.
         infos = self._infos or []
+        # Windows hidapi often leaves the report lengths out: unknown is not a mismatch
+        # (#696, the same gate as the readers fixed for missing lengths).
         cmd = next((x for x in infos if x.get("product_id") == pid
                     and x.get("usage_page") == 0xFF03
-                    and x.get("output_report_byte_length") == 16), None)
+                    and length_is(x, "output_report_byte_length", 16)), None)
         rep = next((x for x in infos if x.get("product_id") == pid
                     and x.get("usage_page") == 0xFF04
-                    and x.get("input_report_byte_length") == 16), None)
+                    and length_is(x, "input_report_byte_length", 16)), None)
         if cmd is None or rep is None:
+            mine = [x for x in infos if x.get("product_id") == pid]
+            self._diag.append(f"[zowie:{pid:04x}] no FF03/FF04 pair with 16-byte reports: " + ", ".join(
+                f"{x.get('usage_page', 0):04x}:{x.get('usage', 0):04x} "
+                f"in={report_length(x, 'input_report_byte_length')} "
+                f"out={report_length(x, 'output_report_byte_length')}" for x in mine))
             return None
+        self._diag.append(f"[zowie:{pid:04x}] DW request 08 b4 15 on FF03, reply on FF04")
         in_dev = hid.device()  # type: ignore[union-attr]
         out_dev = hid.device()  # type: ignore[union-attr]
         try:

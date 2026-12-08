@@ -107,6 +107,7 @@ MESSAGES = {
     "provider.scyrox": "Scyrox V12M",
     "provider.semico": "Klawiatury Semico",
     "provider.zebronics": "Mysz bezprzewodowa Zebronics",
+    "provider.morebetter": "Myszy na odbiorniku More&Better 2.4G",
     "provider.evga": "EVGA X20",
     "provider.niceboy": "Niceboy MW400",
     "provider.piao": "Myszy IPI PIAO",

@@ -5,6 +5,7 @@ from .crociris import CrocirisProvider  # noqa: F401
 from .scyrox import ScyroxProvider  # noqa: F401
 from .semico import SemicoProvider  # noqa: F401
 from .zebronics import ZebronicsProvider  # noqa: F401
+from .morebetter import MoreBetterProvider  # noqa: F401
 from .evga import EvgaProvider  # noqa: F401
 from .niceboy import NiceboyProvider  # noqa: F401
 from .piao import PiaoProvider  # noqa: F401

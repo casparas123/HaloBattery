@@ -128,6 +128,7 @@ MESSAGES = {
     "provider.scyrox": "Scyrox V12M",
     "provider.semico": "Semico-Tastaturen",
     "provider.zebronics": "Zebronics-Funkmaus",
+    "provider.morebetter": "Mäuse am More&Better-2.4G-Empfänger",
     "provider.evga": "EVGA X20",
     "provider.niceboy": "Niceboy MW400",
     "provider.piao": "IPI-PIAO-Mäuse",

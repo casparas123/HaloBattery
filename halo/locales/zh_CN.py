@@ -129,6 +129,7 @@ MESSAGES = {
     "provider.scyrox": "Scyrox V12M",
     "provider.semico": "Semico 键盘",
     "provider.zebronics": "Zebronics 无线鼠标",
+    "provider.morebetter": "More&Better 2.4G 接收器鼠标",
     "provider.evga": "EVGA X20",
     "provider.niceboy": "Niceboy MW400",
     "provider.piao": "IPI PIAO 鼠标",

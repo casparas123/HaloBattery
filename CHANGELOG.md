@@ -8,6 +8,11 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Mice on the More&Better 2.4 GHz receiver (`1ea7:0064`, "2.4G Mouse"; Oklick 976GW,
+  #611): the level from the receiver's read-only `B5 01` query on its `ffb5:0001`
+  collection, sent as HID SET_REPORT, as minghao680/mouse-battery-tray and
+  SeyanaA/2.4g-device-center (both MIT) read it. The link has no charging flag, so
+  charging is shown as unknown. Not yet confirmed on hardware.
 - Razer BlackWidow V4 Low-profile HyperSpeed on its receiver (`1532:02C9`, transaction id
   `0x9F`, interface 2) and cable (`02CC`, `0x1F`, interface 3), from OpenRazer PR #2700 (#703).
   The level on the receiver is confirmed by its owner (77 %); charging and the cable are not

@@ -129,6 +129,7 @@ MESSAGES = {
     "provider.scyrox": "Scyrox V12M",
     "provider.semico": "Semico キーボード",
     "provider.zebronics": "Zebronics ワイヤレスマウス",
+    "provider.morebetter": "More&Better 2.4G レシーバーのマウス",
     "provider.evga": "EVGA X20",
     "provider.niceboy": "Niceboy MW400",
     "provider.piao": "IPI PIAO マウス",

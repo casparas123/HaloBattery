@@ -2199,6 +2199,18 @@ actual padded output size. Stable per-path keys keep identical receivers separat
 the old singleton key is migrated only when exactly one eligible receiver exists.
 No short-request fallback is added.
 
+**AULA S75 Pro (#705):** the same `05ac:024f` dongle with product `2.4G Dongle`,
+interface 3 `FF60:0061`, plus `FF59:0061` on interface 4. The request is written
+only when that second collection is present too. Source:
+[euriconicacio/aula-s75-macos](https://github.com/euriconicacio/aula-s75-macos)
+(MIT), `docs/PROTOCOL.md` "Read the battery" and `src/aula-s75.c` `rf_battery()`,
+checked on a real S75 Pro: the same `20 01 00 .. 21` request, the reply
+`20 01 00 <percent>`, 0 for no reading, and no level over the cable. That source
+and livvaa/AulaToolkit (GPL, reference only) do not check a reply checksum, so the
+S75 Pro reader requires only the `20 01 00` header and a level of 1-100, and logs
+whether the checksum matched. Charging stays unknown. Not yet confirmed on
+hardware by Halo (test build in #705).
+
 ### MCHOSE K7 V2 Ultra+
 
 **Target:** receiver `3837:1018`, interface 2 `FF01:0001` only. M HUB's

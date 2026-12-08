@@ -161,7 +161,7 @@ MESSAGES = {
     "provider.atk_keyboard": "Клавіатура ATK V75X",
     "provider.atk_nearlink": "Миші ATK X1 Nearlink",
     "provider.aula": "Клавіатури AULA F87 Pro V2C",
-    "provider.aula_f108": "Клавіатури AULA F108 Pro",
+    "provider.aula_f108": "Клавіатури AULA F108 Pro / S75 Pro",
     "provider.dareu": "Миші DAREU",
     "provider.eweadn": "Миші EWEADN / 前行者",
     "provider.eweadn_ydx": "EWEADN X23 Pro",

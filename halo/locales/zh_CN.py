@@ -168,7 +168,7 @@ MESSAGES = {
     "provider.atk_keyboard": "ATK V75X 键盘",
     "provider.atk_nearlink": "ATK X1 Nearlink 鼠标",
     "provider.aula": "AULA F87 Pro V2C 键盘",
-    "provider.aula_f108": "AULA F108 Pro 键盘",
+    "provider.aula_f108": "AULA F108 Pro / S75 Pro 键盘",
     "provider.areson": "Areson / Redragon 鼠标",
     "provider.arbiter": "Arbiter Studio 鼠标",
     "provider.machenike": "Machenike L7",

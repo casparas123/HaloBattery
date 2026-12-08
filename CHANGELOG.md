@@ -8,6 +8,10 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- AULA S75 Pro on its 2.4 GHz dongle (`05ac:024f`, "2.4G Dongle"): the level from the same
+  `20 01` request the F108 Pro reader sends, as euriconicacio/aula-s75-macos (MIT) reads it
+  on a real S75 Pro. Written only when the dongle also lists its `FF59:0061` collection;
+  charging unknown (#705). Not yet confirmed on hardware.
 - ASUS ROG Strix Scope RX TKL Wireless (and Deluxe) on its own 2.4 GHz dongle
   (`0B05:1A07`): level and charging from the keyboard's `12 01` power query on the
   dongle's vendor collection, as G-Helper reads it (`AsusKeyboard.cs`,

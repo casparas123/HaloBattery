@@ -168,6 +168,65 @@ class PollTest(unittest.TestCase):
         self.assertEqual(len(devices), 1)
 
 
+def s75_receiver(**overrides):
+    # the #705 dongle: interface 3 FF60:0061 and interface 4 FF59:0061, "2.4G Dongle"
+    return receiver(product_string="2.4G Dongle", path=b"s75", **overrides)
+
+
+def s75_sibling():
+    return receiver(product_string="2.4G Dongle", interface_number=4, usage_page=0xFF59,
+                    path=b"s75-ff59")
+
+
+class S75ProTest(unittest.TestCase):
+    def setUp(self):
+        hid_patch = patch.object(aula, "hid")
+        self.hid = hid_patch.start()
+        self.addCleanup(hid_patch.stop)
+        self.dev = self.hid.device.return_value
+        self.dev.get_report_lengths.return_value = {"input": 33, "output": 33, "feature": 0}
+        self.dev.write.return_value = 33
+        self.provider = aula.AulaF108Provider()
+
+    def poll(self, entries):
+        with patch.object(aula.hidlist, "enumerate", return_value=entries):
+            return self.provider.poll()
+
+    def test_the_s75_pro_dongle_is_asked_the_same_battery_request(self):
+        self.dev.read.return_value = list(reply(76))
+        [status] = self.poll([s75_receiver(), s75_sibling()])
+        self.dev.open_path.assert_called_once_with(b"s75")
+        self.dev.write.assert_called_once_with(aula.make_request())
+        self.assertTrue(status.key.startswith("aula_s75pro:024f:"))
+        self.assertEqual((status.name, status.level, status.kind, status.charging_known),
+                         ("AULA S75 Pro", 76, "keyboard", False))
+        self.assertIn("-> 76%, checksum ok", "\n".join(self.provider.diagnostics()))
+        self.assertEqual(self.provider.legacy_key_aliases(), {})
+
+    def test_a_reply_without_checksum_still_reads(self):
+        frame = bytes((0, 0x20, 0x01, 0, 55)) + bytes(28)
+        self.dev.read.return_value = list(frame)
+        [status] = self.poll([s75_receiver(), s75_sibling()])
+        self.assertEqual(status.level, 55)
+        self.assertIn("no checksum", "\n".join(self.provider.diagnostics()))
+
+    def test_zero_is_no_reading(self):
+        self.dev.read.return_value = list(reply(0))
+        self.assertEqual(self.poll([s75_receiver(), s75_sibling()]), [])
+
+    def test_nothing_is_written_without_the_ff59_collection(self):
+        # 05AC:024F with "2.4G Dongle" alone could be another board on Apple's copied id
+        self.assertEqual(self.poll([s75_receiver()]), [])
+        self.dev.open_path.assert_not_called()
+        self.dev.write.assert_not_called()
+
+    def test_parse_s75_reply(self):
+        self.assertEqual(aula.parse_s75_reply(list(reply(100))), 100)
+        self.assertEqual(aula.parse_s75_reply(list(reply(100))[1:]), 100)
+        for frame in ([], list(reply(101)), [0, 0x20, 0x02, 0, 50], [0, 0x21, 0x01, 0, 50]):
+            self.assertIsNone(aula.parse_s75_reply(frame), frame)
+
+
 class NativePaddingTest(unittest.TestCase):
     def test_full_padded_native_write_and_short_completion(self):
         import types

@@ -8,6 +8,17 @@ On Windows, interface 3 (FF60:0061) answered `00 20 01 00 21 ... 42`
 when the keyboard screen showed 33%. The capture puts the level at index 4
 including report ID 0, followed by padding and the additive checksum. The
 charging field is unknown.
+
+The AULA S75 Pro's dongle uses the same ids with the product string
+"2.4G Dongle" and answers the same request (#705). Source:
+euriconicacio/aula-s75-macos (MIT), docs/PROTOCOL.md "Read the battery" and
+src/aula-s75.c rf_battery(), checked on a real S75 Pro: 32-byte output and
+input reports on FF60:0061, `20 01 00 .. 21` out, `20 01 00 <percent>` back;
+0 means no reading, and the level is only reported over 2.4 GHz. The dongle
+also lists FF59:0061, which is required before anything is written, since
+05AC:024F is a copy of Apple's id that other boards use too. Neither that
+source nor livvaa/AulaToolkit (GPL, reference only) checks a reply checksum,
+so for the S75 Pro the checksum is logged, not required.
 """
 from __future__ import annotations
 
@@ -30,6 +41,9 @@ USAGE_PAGE, USAGE = 0xFF60, 0x0061
 REPORT_LEN = 33
 COMMAND = (0x20, 0x01)
 READ_ATTEMPTS, READ_MS = 4, 150
+S75_PRODUCT = "2.4G Dongle"
+S75_NAME = "AULA S75 Pro"
+S75_SIBLING = (0xFF59, 0x0061)    # the S75 dongle's second vendor collection (#705)
 
 
 def make_request() -> bytes:
@@ -51,6 +65,26 @@ def parse_reply(report: Optional[Sequence[int]]) -> Optional[int]:
     if 0 <= level <= 100 and (sum(report[:-1]) & 0xFF) == report[-1]:
         return level
     return None
+
+
+def parse_s75_reply(report: Optional[Sequence[int]]) -> Optional[int]:
+    """Level from an S75 Pro reply; 0 (no reading) and >100 are not a level."""
+    if not report:
+        return None
+    if any(type(value) is not int or not 0 <= value <= 255 for value in report):
+        return None
+    if len(report) == REPORT_LEN and report[0] == 0:
+        report = report[1:]
+    if len(report) < 4 or tuple(report[:3]) != (*COMMAND, 0):
+        return None
+    level = report[3]
+    return level if 1 <= level <= 100 else None
+
+
+def checksum_ok(report: Sequence[int]) -> bool:
+    if len(report) == REPORT_LEN and report[0] == 0:
+        report = report[1:]
+    return len(report) == REPORT_LEN - 1 and (sum(report[:-1]) & 0xFF) == report[-1]
 
 
 def receiver_path(path) -> Optional[bytes]:
@@ -79,7 +113,7 @@ class AulaF108Provider(Provider):
         """Cached metadata only; never guess which of two receivers had the old key."""
         return dict(self._legacy_aliases)
 
-    def _read(self, path) -> Optional[int]:
+    def _read(self, path, parser=parse_reply) -> Optional[int]:
         dev = hid.device()
         try:
             dev.open_path(path)
@@ -104,9 +138,11 @@ class AulaF108Provider(Provider):
                 return None
             for _ in range(READ_ATTEMPTS):
                 reply = dev.read(REPORT_LEN, READ_MS)
-                level = parse_reply(reply)
+                level = parser(reply)
                 if level is not None:
-                    self._diag.append(f"  {hexdump(reply, REPORT_LEN)} -> {level}%")
+                    note = "" if parser is parse_reply else (
+                        ", checksum ok" if checksum_ok(list(reply)) else ", no checksum")
+                    self._diag.append(f"  {hexdump(reply, REPORT_LEN)} -> {level}%{note}")
                     return level
                 if reply:
                     self._diag.append(f"  ignored reply: {hexdump(reply, REPORT_LEN)}")
@@ -131,19 +167,37 @@ class AulaF108Provider(Provider):
             log.warning("hid.enumerate(aula_f108): %s", e)
             return []
 
-        eligible = {}
-        for d in infos:
+        def ours(d, product_name):
             product = d.get("product_string")
-            if (d.get("vendor_id") != VID or d.get("product_id") != PID
-                    or not isinstance(product, str)
-                    or product.strip().casefold() != PRODUCT.casefold()
-                    or d.get("interface_number") != INTERFACE
+            return (d.get("vendor_id") == VID and d.get("product_id") == PID
+                    and isinstance(product, str)
+                    and product.strip().casefold() == product_name.casefold())
+
+        eligible = {}
+        s75 = {}
+        s75_sibling = any(ours(d, S75_PRODUCT)
+                          and (d.get("usage_page"), d.get("usage")) == S75_SIBLING
+                          for d in infos)
+        for d in infos:
+            if (d.get("interface_number") != INTERFACE
                     or (d.get("usage_page"), d.get("usage")) != (USAGE_PAGE, USAGE)):
                 continue
             path = receiver_path(d.get("path"))
-            if path is not None:
+            if path is None:
+                continue
+            if ours(d, PRODUCT):
                 eligible.setdefault(path, d)
+            elif ours(d, S75_PRODUCT) and s75_sibling:
+                s75.setdefault(path, d)
         out = []
+        for path, d in sorted(s75.items()):
+            self._diag.append(f"[AULA] {S75_NAME} {VID:04x}:{PID:04x} iface={INTERFACE} "
+                              f"{USAGE_PAGE:04x}:{USAGE:04x}")
+            level = self._read(d["path"], parse_s75_reply)
+            if level is not None:
+                key = f"aula_s75pro:{PID:04x}:" + hashlib.sha256(b"path:" + path).hexdigest()
+                out.append(DeviceStatus(key, S75_NAME, level, source=self.name,
+                                        kind="keyboard", charging_known=False))
         for path, d in sorted(eligible.items()):
             self._diag.append(f"[AULA] {NAME} {VID:04x}:{PID:04x} iface={INTERFACE} "
                               f"{USAGE_PAGE:04x}:{USAGE:04x}")
@@ -154,8 +208,9 @@ class AulaF108Provider(Provider):
                                         kind="keyboard", charging_known=False))
         # Count eligible receivers, not just successful reads: a silent sibling
         # makes the historical shared key ambiguous too.
-        if len(eligible) == 1 and len(out) == 1:
-            self._legacy_aliases[f"aula_f108:{PID:04x}"] = out[0].key
+        f108 = [s for s in out if s.key.startswith("aula_f108:")]
+        if len(eligible) == 1 and len(f108) == 1:
+            self._legacy_aliases[f"aula_f108:{PID:04x}"] = f108[0].key
         return out
 
     def diagnostics(self) -> List[str]:

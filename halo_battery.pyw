@@ -273,7 +273,7 @@ PROVIDER_LABELS = {
     "atk_nearlink": "ATK X1 Nearlink mice",
     "audeze": "Audeze Maxwell",
     "aula": "AULA F87 Pro V2C keyboards",
-    "aula_f108": "AULA F108 Pro keyboards",
+    "aula_f108": "AULA F108 Pro / S75 Pro keyboards",
     "barracuda": "Razer Barracuda Pro",
     "barracuda_x": "Razer Barracuda X",
     "blackshark_mtk": "Razer BlackShark V2 HyperSpeed",

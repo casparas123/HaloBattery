@@ -156,7 +156,7 @@ MESSAGES = {
     'provider.atk_keyboard': 'ATK V75X пернетақтасы',
     'provider.atk_nearlink': 'ATK X1 Nearlink тінтуірлері',
     'provider.aula': 'AULA F87 Pro V2C пернетақталары',
-    'provider.aula_f108': 'AULA F108 Pro пернетақталары',
+    'provider.aula_f108': 'AULA F108 Pro / S75 Pro пернетақталары',
     'provider.dareu': 'DAREU тінтуірлері',
     'provider.eweadn': 'EWEADN / 前行者 тінтуірлері',
     'provider.eweadn_ydx': 'EWEADN X23 Pro',

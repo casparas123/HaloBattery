@@ -177,7 +177,7 @@ MESSAGES = {
     "provider.atk_keyboard": "Teclado ATK V75X",
     "provider.atk_nearlink": "Ratones ATK X1 Nearlink",
     "provider.aula": "Teclados AULA F87 Pro V2C",
-    "provider.aula_f108": "Teclados AULA F108 Pro",
+    "provider.aula_f108": "Teclados AULA F108 Pro / S75 Pro",
     "provider.areson": "Ratones Areson / Redragon",
     "provider.arbiter": "Ratones Arbiter Studio",
     "provider.machenike": "Machenike L7",

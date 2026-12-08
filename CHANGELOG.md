@@ -8,6 +8,10 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Rapoo VT3 MAX (Gen-2) on its receiver (`24ae:1417`) and cable (`24ae:4617`): level and
+  charging from the report-7 status it pushes, listened for like the VT7 Gen-2. Ids from
+  pedro3z0/rapoo-software-linux and Iris-0109/rapoo-tray (both MIT), which read the same
+  report (#704). Not yet confirmed on hardware.
 - ASUS ROG Strix Scope RX TKL Wireless (and Deluxe) on its own 2.4 GHz dongle
   (`0B05:1A07`): level and charging from the keyboard's `12 01` power query on the
   dongle's vendor collection, as G-Helper reads it (`AsusKeyboard.cs`,

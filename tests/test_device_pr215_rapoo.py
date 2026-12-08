@@ -198,6 +198,21 @@ class PollTest(unittest.TestCase):
         self.assertEqual([(s.key, s.name, s.level, s.kind) for s in out],
                          [("rapoo:14a9", "Rapoo VT9 Pro V2", 100, "mouse")])
 
+    def test_the_vt3_max_is_read_on_the_same_exchange(self):
+        # #704: 24ae:1417 'Rapoo Gaming Device' lists the VT7 receiver's collections
+        entries = receiver_entries(pid=R.VT3MAX_RECEIVER, prefix=b"vt3")
+        out = self.poll(entries, first_vendor(entries))
+        self.assertEqual([(s.key, s.name, s.level, s.charging, s.kind) for s in out],
+                         [("rapoo:1417", "Rapoo VT3 MAX", 100, False, "mouse")])
+
+    def test_the_vt3_max_on_its_cable_charges_under_the_same_icon(self):
+        frame = REFERENCE.copy()
+        frame[7], frame[8] = 0x02, 0x3C
+        entries = receiver_entries(pid=R.VT3MAX_CABLE, prefix=b"vt3c")
+        out = self.poll(entries, first_vendor(entries, frame=frame))
+        self.assertEqual([(s.key, s.level, s.charging) for s in out],
+                         [("rapoo:1417", 60, True)])
+
     def test_the_keyboard_is_read_listen_only(self):
         # the keyboard answers with its own 0xBD frame, not report 7
         entries = keyboard_entries()
@@ -273,6 +288,7 @@ class PollTest(unittest.TestCase):
     def test_the_pinned_ids(self):
         self.assertEqual((R.VT7_RECEIVER, R.VT7_CABLE, R.V700DIY_KEYBOARD,
                           R.V700DIY_RECEIVER), (0x1413, 0x4613, 0x4824, 0x1924))
+        self.assertEqual((R.VT3MAX_RECEIVER, R.VT3MAX_CABLE), (0x1417, 0x4617))
 
     def test_junk_before_the_frame_is_skipped(self):
         junk = [0x06, 0x02, 0x01, 0xD0, 0x07, 0xD0, 0x07, 0x01, 0x64]

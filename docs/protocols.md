@@ -2272,6 +2272,13 @@ vendor HUB report-7 parser and A HUB's `RapooDevice.dll` keyboard parser,
 with captured `bd 01 ...` status frames and the receiver/cable IDs in
 [#193](https://github.com/HeyOkay/HaloBattery/issues/193). `24ae:14a9` was
 added from [#235](https://github.com/HeyOkay/HaloBattery/issues/235).
+The **VT3 MAX** (`24ae:1417`, cable `24ae:4617`, #704) is read the same way:
+both ids are in pedro3z0/rapoo-software-linux `docs/DEVICES.md` and
+Iris-0109/rapoo-tray's device table (both MIT). rapoo-tray reads the same
+report-7 push on `ff00:0002` and lists the VT3 MAX as community-tested, and
+the Linux driver dov-vai/hid_rapoo (GPL-2.0, reference only) reads its level
+passively from byte 8 of the 13-byte report (report id included). Halo listens
+only; not yet confirmed on hardware by Halo (test build in #704).
 The vendor binaries/web bundles are named historical sources, not pinned
 source files in this repository; do not present them as reproducibly archived.
 

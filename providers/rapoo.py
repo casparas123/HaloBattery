@@ -81,6 +81,13 @@ VT9_PRO_PIDS = (VT9_PRO_RECEIVER, VT9_PRO_CABLE)
 VT7_CABLE = 0x4613         # ... and the same mouse on its charging cable
 V700DIY_KEYBOARD = 0x4824  # the keyboard on its cable / plugged in
 V700DIY_RECEIVER = 0x1924  # ... and its own 2.4 GHz receiver
+# VT3 MAX (Gen-2, nRF54L15, #704). Both ids from pedro3z0/rapoo-software-linux
+# docs/DEVICES.md and Iris-0109/rapoo-tray's device table (both MIT; rapoo-tray reads
+# the same report-7 push on ff00:0002, community-tested on this mouse). The Linux
+# driver dov-vai/hid_rapoo (GPL-2.0, reference only) reads it passively too: a
+# 13-byte report with the level at index 8, i.e. LEVEL_INDEX here.
+VT3MAX_RECEIVER = 0x1417
+VT3MAX_CABLE = 0x4617
 # pid -> (name, kind, the id its icon is keyed on): both states of one device
 # share an icon, and a reading that reports charging wins in the merge below.
 PIDS = {
@@ -89,6 +96,8 @@ PIDS = {
     V700DIY_RECEIVER: ("Rapoo V700DIY-98", "keyboard", V700DIY_KEYBOARD),
     V700DIY_KEYBOARD: ("Rapoo V700DIY-98", "keyboard", V700DIY_KEYBOARD),
     0x14A9: ("Rapoo VT9 Pro V2", "mouse", 0x14A9),
+    VT3MAX_RECEIVER: ("Rapoo VT3 MAX", "mouse", VT3MAX_RECEIVER),
+    VT3MAX_CABLE: ("Rapoo VT3 MAX", "mouse", VT3MAX_RECEIVER),
     VT9_PRO_RECEIVER: ("Rapoo VT9 Pro", "mouse", VT9_PRO_RECEIVER),
     VT9_PRO_CABLE: ("Rapoo VT9 Pro", "mouse", VT9_PRO_RECEIVER),
 }

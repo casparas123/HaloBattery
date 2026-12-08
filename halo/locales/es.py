@@ -137,6 +137,7 @@ MESSAGES = {
     "provider.scyrox": "Scyrox V12M",
     "provider.semico": "Teclados Semico",
     "provider.zebronics": "Ratón inalámbrico Zebronics",
+    "provider.morebetter": "Ratones con receptor More&Better 2.4G",
     "provider.evga": "EVGA X20",
     "provider.niceboy": "Niceboy MW400",
     "provider.piao": "Ratones IPI PIAO",

@@ -128,6 +128,7 @@ MESSAGES = {
     "provider.scyrox": "Scyrox V12M",
     "provider.semico": "Claviers Semico",
     "provider.zebronics": "Souris sans fil Zebronics",
+    "provider.morebetter": "Souris sur récepteur More&Better 2.4G",
     "provider.evga": "EVGA X20",
     "provider.niceboy": "Niceboy MW400",
     "provider.piao": "Souris IPI PIAO",

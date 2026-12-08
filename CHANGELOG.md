@@ -8,6 +8,11 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Mice on the More&Better 2.4 GHz receiver (`1ea7:0064`, "2.4G Mouse"; Oklick 976GW,
+  #611): the level from the receiver's read-only `B5 01` query on its `ffb5:0001`
+  collection, sent as HID SET_REPORT, as minghao680/mouse-battery-tray and
+  SeyanaA/2.4g-device-center (both MIT) read it. The link has no charging flag, so
+  charging is shown as unknown. Not yet confirmed on hardware.
 - ASUS ROG Strix Scope RX TKL Wireless (and Deluxe) on its own 2.4 GHz dongle
   (`0B05:1A07`): level and charging from the keyboard's `12 01` power query on the
   dongle's vendor collection, as G-Helper reads it (`AsusKeyboard.cs`,

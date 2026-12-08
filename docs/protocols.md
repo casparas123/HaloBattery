@@ -638,6 +638,33 @@ Model codes: `0x95 / 0x90 / 0x93 / 0x99` on the Inphic In9 Pro and `0x3F` on the
 
 Sources: INPHIC HUB's own parse (the vendor app the reporter linked in [#160](https://github.com/HeyOkay/HaloBattery/issues/160)); [blak0p/attack-shark-linux](https://github.com/blak0p/attack-shark-linux) (`docs/protocol-x6.md`, validated live on the dongle, MIT) for the X6/R1 shape. **Confirmed on hardware**: In9 Pro ([#160](https://github.com/HeyOkay/HaloBattery/issues/160), including the charging state), X11 ([#163](https://github.com/HeyOkay/HaloBattery/issues/163); the `0x07` revision in [#646](https://github.com/HeyOkay/HaloBattery/issues/646), `03 07 40 01 5f` = 95 %) and R1 ([#69](https://github.com/HeyOkay/HaloBattery/issues/69), `03 10 40 01 09` = 90 %); the X3 Max's 30 % frame was caught in its reporter's diagnostics ([#228](https://github.com/HeyOkay/HaloBattery/issues/228)).
 
+### More&Better 2.4G receiver mice (1EA7:0064)
+
+**Connection:** the mouse's 2.4 GHz receiver `1ea7:0064`, product string "2.4G Mouse"
+(Oklick 976GW in #611; the same receiver ships with Acer PopGo and many unbranded mice)
+
+The receiver has a mouse collection (`0001:0002`) and a vendor collection `ffb5:0001`
+with 8-byte reports, report id `B5`. One read-only request returns the level:
+
+    request  B5 01 00 00 00 00 00 00      output report, sent as HID SET_REPORT
+    reply    B5 01 01 <percent> ...       input report
+
+- The firmware ignores the request on the interrupt OUT pipe, so Halo sends it with
+  `HidD_SetOutputReport`, after posting the read so a fast reply isn't missed.
+- Only the `B5 01 01` header is checked; the trailing bytes are left over from earlier
+  replies.
+- The 2.4 GHz link has no charging flag, so charging is shown as unknown and never
+  guessed.
+- Windows reports no report lengths for this collection (in=0 out=0 in the #611
+  diagnostics), so a missing length isn't treated as too small.
+- The receiver sends nothing on its own and has no feature reports (the #611 probe
+  build: an 8-second listen stayed empty; every feature read was refused).
+
+Sources (MIT, read as references): minghao680/mouse-battery-tray
+(`MouseBatteryTray.cs`, README) and SeyanaA/2.4g-device-center (`PROTOCOLS.md`
+section 13, `src/proto_morebetter.cpp`). Not yet confirmed on hardware by Halo; test
+build in #611.
+
 ### LAMZU Maya X
 
 **Connection:** 8K dongle (373E:001E) or USB cable (373E:001C)

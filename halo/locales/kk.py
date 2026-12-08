@@ -120,6 +120,7 @@ MESSAGES = {
     'provider.scyrox': 'Scyrox V12M',
     'provider.semico': 'Semico пернетақталары',
     'provider.zebronics': 'Zebronics сымсыз тінтуірі',
+    'provider.morebetter': 'More&Better 2.4G қабылдағышындағы тінтуірлер',
     'provider.evga': 'EVGA X20',
     'provider.niceboy': 'Niceboy MW400',
     'provider.piao': 'IPI PIAO тінтуірлері',

@@ -167,6 +167,7 @@ MESSAGES = {
     "provider.atk_nearlink": "Мыши ATK X1 Nearlink",
     "provider.aula": "Клавиатуры AULA F87 Pro V2C",
     "provider.aula_f108": "Клавиатуры AULA F108 Pro",
+    "provider.aula_sc580": "Мыши AULA SC580",
     "provider.areson": "Мыши Areson / Redragon",
     "provider.arbiter": "Мыши Arbiter Studio",
     "provider.machenike": "Machenike L7",

@@ -396,6 +396,7 @@ MESSAGES = {
     "provider.akko_s9": "Słuchawki Akko Verge S9 Ultra",
     "provider.wraith": "Wraith W1",
     "provider.aula_f108": "Klawiatury AULA F108 Pro",
+    "provider.aula_sc580": "Myszy AULA SC580",
     "provider.areson": "Myszy Areson / Redragon",
     "provider.arbiter": "Myszy Arbiter Studio",
     "provider.machenike": "Machenike L7",

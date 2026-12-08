@@ -2185,6 +2185,25 @@ PR's owner observations establish their stated device evidence; they are not
 hardware tests of this new implementation, and do not establish every charging
 transition or sibling model.
 
+### AULA SC580 / SC580X
+
+**Target:** receiver `089d:062f` and cable `088d:062e`, vendor collection `FF02:0000`
+(33-byte input and output reports, report id 0). One read-only command, `0x30`
+GetDeviceInfo: payload `30 00 01 00 .. <checksum>` (checksum = sum of payload bytes
+4-30). The reply's data are `M137` (the SC580's model code), firmware, sensor, an unknown
+byte, charge state (0 on battery, 1 charging, 2 full), percent and an online flag; status 2
+means the mouse is asleep.
+
+`089d:062f` is shared with EWEADN's X23 (read on `FF01:0010` by its own reader), so the
+reading is used only when the reply names `M137` and says the mouse is online; any other
+model code is logged and shown nowhere. Sources (MIT):
+[Crucialjun/omarchy-aula-SC580](https://github.com/Crucialjun/omarchy-aula-SC580)
+`PROTOCOL.md` (from the vendor's `CBMouse.exe`, reply checked on a real SC580:
+`4d 31 33 37 01 16 11 aa 02 64 01`) and
+[late-autumn-gif/mousedock](https://github.com/late-autumn-gif/mousedock)
+`docs/AULA-SC580-SC630PRO.md` (M137, 82 %, on battery and online on a real receiver).
+Not yet confirmed on hardware by Halo (test build in #706).
+
 ### AULA F108 Pro
 
 **Target:** `05ac:024f`, exact product `F108Pro Dongle`, interface 3 `FF60:0061`.

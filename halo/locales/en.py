@@ -168,6 +168,7 @@ MESSAGES = {
     "provider.atk_nearlink": "ATK X1 Nearlink mice",
     "provider.aula": "AULA F87 Pro V2C keyboards",
     "provider.aula_f108": "AULA F108 Pro keyboards",
+    "provider.aula_sc580": "AULA SC580 mice",
     "provider.areson": "Areson / Redragon mice",
     "provider.arbiter": "Arbiter Studio mice",
     "provider.machenike": "Machenike L7",

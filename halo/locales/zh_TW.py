@@ -169,6 +169,7 @@ MESSAGES = {
     "provider.atk_nearlink": "ATK X1 Nearlink 滑鼠",
     "provider.aula": "AULA F87 Pro V2C 鍵盤",
     "provider.aula_f108": "AULA F108 Pro 鍵盤",
+    "provider.aula_sc580": "AULA SC580 滑鼠",
     "provider.areson": "Areson / Redragon 滑鼠",
     "provider.arbiter": "Arbiter Studio 滑鼠",
     "provider.machenike": "Machenike L7",

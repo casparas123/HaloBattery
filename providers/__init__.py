@@ -1,6 +1,7 @@
 from .base import DeviceStatus, Provider  # noqa: F401
 from .aula import AulaProvider  # noqa: F401
 from .aula_f108 import AulaF108Provider  # noqa: F401
+from .aula_sc580 import AulaSc580Provider  # noqa: F401
 from .crociris import CrocirisProvider  # noqa: F401
 from .scyrox import ScyroxProvider  # noqa: F401
 from .semico import SemicoProvider  # noqa: F401

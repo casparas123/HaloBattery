@@ -8,6 +8,11 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- AULA SC580 / SC580X mouse on its receiver (`089d:062f`) or cable (`088d:062e`): level and
+  charging from the mouse's read-only `0x30` device-info reply on `FF02:0000`, used only when
+  the reply carries the SC580's own model code `M137` (the receiver id is shared). Sources:
+  Crucialjun/omarchy-aula-SC580 and late-autumn-gif/mousedock (both MIT) (#706). Not yet
+  confirmed on hardware.
 - ASUS ROG Strix Scope RX TKL Wireless (and Deluxe) on its own 2.4 GHz dongle
   (`0B05:1A07`): level and charging from the keyboard's `12 01` power query on the
   dongle's vendor collection, as G-Helper reads it (`AsusKeyboard.cs`,

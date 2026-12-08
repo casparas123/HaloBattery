@@ -168,6 +168,7 @@ MESSAGES = {
     "provider.atk_nearlink": "Souris ATK X1 Nearlink",
     "provider.aula": "Claviers AULA F87 Pro V2C",
     "provider.aula_f108": "Claviers AULA F108 Pro",
+    "provider.aula_sc580": "Souris AULA SC580",
     "provider.areson": "Souris Areson / Redragon",
     "provider.arbiter": "Souris Arbiter Studio",
     "provider.machenike": "Machenike L7",

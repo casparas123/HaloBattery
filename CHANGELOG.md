@@ -157,6 +157,13 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A device no longer waits a full minute after being plugged in when Halo's own
+  device list was still being read at that moment. Polls turned away before any
+  device was touched ("native transport busy or at capacity") are retried after
+  5 seconds and no longer count toward the three failures that pause a reader for a
+  minute; after a minute of refusals in a row the usual pause applies again. On the
+  #660 owner's PC this kept a Pulsar mouse from showing charging for about 1:20 after
+  the cable went in.
 - Rapoo VT9 Pro uses the cable's battery and charging report when available.
   With a silent cable, the receiver supplies the level and cable presence indicates
   charging. Both receiver collections are checked (#109).

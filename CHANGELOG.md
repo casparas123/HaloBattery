@@ -242,6 +242,10 @@ and the project follows [Semantic Versioning](https://semver.org/).
   1.18.0 limited the feature query to the Beast X identities, and this
   receiver sends no heartbeat of its own, so the mouse disappeared from the
   tray (#603).
+- WLmouse Beast X Pro on its 8K receiver (`36A7:A870`) and cable (`A871`): ask it
+  for the battery again. Like the Sword X 8K it was left off the list 1.18.0
+  limited the feature query to, so the mouse was not shown (#720). Ids from WL
+  MOUSE HUB's model table; not yet confirmed on hardware.
 - Read the Attack Shark X11 revision that announces model code `0x07` on its
   `1d57:fa60` receiver (#646).
 - Read the Inphic IN6, which announces model code `0x41` on the same `1d57:fa60`

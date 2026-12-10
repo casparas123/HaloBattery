@@ -42,10 +42,16 @@ KNOWN = {
     0xA856: "WLmouse Beast X V2",           # 8K receiver (BatteryHub wlmouse.cpp)
     0xA860: "WLmouse Beast G",              # 8K receiver
     0xA861: "WLmouse Beast G",              # USB cable
+    # WL MOUSE HUB 1.0.47 (gm.wlmouse.gg/Config/env-models.json, "BEAST X PRO"):
+    # PIDWireless4K8K A870, PIDWired A871, the same IsNewProtocol=1 entry shape as the
+    # confirmed BEAST MAX (A880/A881) and SWORD X (A878). #720 diagnostics: A870 has
+    # ffff:0000 on interface 2, like the A878 receiver.
+    0xA870: "WLmouse Beast X Pro",          # 8K receiver (#720)
+    0xA871: "WLmouse Beast X Pro",          # USB cable
 }
 
 # receiver PIDs (a mouse on the cable shows up in Windows with its own PID)
-RECEIVERS = {0xA887, 0xA868, 0xA880, 0xA878, 0xA856, 0xA860}
+RECEIVERS = {0xA887, 0xA868, 0xA880, 0xA878, 0xA856, 0xA860, 0xA870}
 
 QUERY = [0x00, 0x00, 0x02, 0x02, 0x00, 0x83]
 

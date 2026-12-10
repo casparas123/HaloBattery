@@ -235,6 +235,43 @@ class PollTest(ProviderTest):
                          ("wlmouse", "WLmouse Beast G", 73, True))
         self.assertEqual(receiver.sends, 1)   # the cable is charging: receiver skipped
 
+    def test_the_beast_x_pro_receiver_layout_from_720_gets_one_query_on_ffff_0000(self):
+        # Every collection #720's 1.18.0 diagnostics list for 36A7:A870: 1.18.0 sent
+        # the 0x83 query to none of them (A870 was not listed) and the two vendor
+        # pages it listens on stayed silent, so nothing was shown. Only interface 2
+        # ffff:0000 may receive the query.
+        product = "WLMOUSE BEAST X PRO 8K RECEIVER"
+        layout = [(0, 0x0001, 0x0002), (1, 0x000C, 0x0001), (1, 0x0001, 0x0080),
+                  (1, 0xFFA0, 0x0001), (1, 0xFFFF, 0x0001), (1, 0x0001, 0x0006),
+                  (2, 0xFFFF, 0x0000)]
+        entries = [dict(entry(0xA870, i, page, usage, product=product),
+                        path=path_for(0xA870, i) + f"&{page:04x}{usage:04x}".encode())
+                   for i, page, usage in layout]
+        pucks = {e["path"]: FakePuck(feature=feature_reply(64, 0)) for e in entries}
+        [res] = self.poll(entries, pucks)
+        self.assertEqual((res.key, res.name, res.level, res.charging, res.online),
+                         ("wlmouse", "WLmouse Beast X Pro", 64, False, True))
+        sent = {(e["interface_number"], e["usage_page"], e["usage"]): pucks[e["path"]].sends
+                for e in entries}
+        self.assertEqual({k: v for k, v in sent.items() if v}, {(2, 0xFFFF, 0x0000): 1})
+
+    def test_beast_x_pro_receiver_and_cable_share_one_icon(self):
+        # A870 receiver, A871 cable (WL MOUSE HUB env-models.json "BEAST X PRO").
+        receiver = FakePuck(feature=feature_reply(64, 0))
+        cable = FakePuck(feature=feature_reply(66, 1))
+        receiver_info = entry(0xA870, 2, product="WLMOUSE BEAST X PRO 8K RECEIVER")
+        cable_info = entry(0xA871, 2, product="WLMOUSE BEAST X PRO")
+        pucks = {receiver_info["path"]: receiver, cable_info["path"]: cable}
+        [wireless] = self.poll([receiver_info], pucks)
+        self.assertEqual((wireless.name, wireless.level, wireless.charging),
+                         ("WLmouse Beast X Pro", 64, False))
+        [charging] = self.poll([receiver_info, cable_info], pucks)
+        self.assertEqual((charging.key, charging.name, charging.level, charging.charging),
+                         ("wlmouse", "WLmouse Beast X Pro", 66, True))
+        self.assertEqual(receiver.sends, 1)   # the cable is charging: receiver skipped
+        [back] = self.poll([receiver_info], pucks)
+        self.assertEqual((back.key, back.name, back.charging), ("wlmouse", "WLmouse Beast X Pro", False))
+
     def test_an_excluded_feature_collection_can_still_supply_a_passive_heartbeat(self):
         puck = FakePuck(beats=[heartbeat(47, 0)])
         res = self.poll([entry(0xA880, 1, usage=0x0001)], {path_for(0xA880, 1): puck})

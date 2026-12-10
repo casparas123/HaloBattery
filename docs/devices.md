@@ -156,6 +156,7 @@
 | [WLmouse Beast X Max](protocols.md#wlmouse-beast-x-max) | 8K receiver or USB cable (`36A7:A881`) | yes (receiver, cable charging and unplug recovery) |
 | [WLmouse Beast G](protocols.md#wlmouse-beast-x-and-beast-x-mini-pro) | 8K receiver (`36A7:A860`) or USB cable (`A861`) | no |
 | [WLmouse Sword X 8K](protocols.md#wlmouse-sword-x-8k) | 8K receiver (`36A7:A878`) | yes (level; charging not observed) |
+| [WLmouse Beast X Pro](protocols.md#wlmouse-beast-x-pro) | 8K receiver (`36A7:A870`) or USB cable (`A871`) | no |
 | [Wraith W1 / W1 Freestyle](protocols.md#wraith-w1) | 2.4 GHz receiver or USB cable | unverified |
 | [Xbox-compatible controllers (other models)](protocols.md#xbox-compatible-controllers-other-models) | 2.4 GHz receiver, USB or the Xbox wireless adapter | likely; a third-party `2c16:a2b3` pad's real level from Windows was confirmed on hardware (#596) |
 

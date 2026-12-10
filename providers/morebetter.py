@@ -178,8 +178,14 @@ def exchange(path, diag: List[str], first_ms: int = 900, more_ms: int = 150,
 class MoreBetterProvider(Provider):
     name = "morebetter"
 
-    def __init__(self):
+    def __init__(self, probe=None):
         self._diag: List[str] = []
+        # #611 probe build only: the packaged app logs every receiver answer to
+        # probe611.txt next to HaloBattery.exe (not when run from source or tests).
+        if probe is None and sys.platform == "win32" and getattr(sys, "frozen", False):
+            from .morebetter_probe import Probe
+            probe = Probe()
+        self._probe = probe
 
     @staticmethod
     def _pick(infos: List[dict]) -> Optional[dict]:
@@ -204,6 +210,12 @@ class MoreBetterProvider(Provider):
         self._diag.append(f"[More&Better] pid={PID:04x} iface={d.get('interface_number')} "
                           f"{USAGE[0]:04x}:{USAGE[1]:04x}")
         level = parse_level(exchange(d["path"], self._diag))
+        if self._probe is not None:
+            try:
+                self._probe.run(d["path"])
+                self._diag.extend(self._probe.summary())
+            except Exception as e:  # the probe never stops the reading
+                self._diag.append(f"[Probe #611] {e}")
         if level is None:
             return []
         self._diag.append(f"  -> {level}%")

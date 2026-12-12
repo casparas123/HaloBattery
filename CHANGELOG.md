@@ -4,6 +4,14 @@ All notable changes to Halo Battery are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- A reader that has to wait its turn (another reader on the same receiver, or the
+  concurrent-reader limit) is never counted as a failure and is read as soon as it
+  gets its turn (#660). The C# app already behaved this way; a test now pins it.
+
 ## [2.0.0] - 2026-12-12
 
 ### Changed

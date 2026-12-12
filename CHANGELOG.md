@@ -4,9 +4,108 @@ All notable changes to Halo Battery are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.0.0] - 2026-12-12
 
-### Added
+### Changed
+
+- Rebuild Halo Battery in C# / .NET 10 with one self-contained x64 NativeAOT
+  executable. Python and an external .NET runtime are no longer required.
+- Run monitoring and CPU-rendered tray cards and menus in the native background
+  process. Open WinUI 3 Settings on demand in a child process from the same
+  executable; unload it after 45 idle seconds without pending saves.
+- Preserve existing preferences, battery history, portable profiles, device
+  protocol behavior and the established tray-card and menu appearance.
+- Keep per-device controls, localized Settings, Iconify browsing and custom icons,
+  live diagnostics, battery history and discharge estimates.
+- Package the complete native dependency/resource tree in the installer and ZIP.
+  Preserve upgrade paths, installer directory selection and user profiles.
+- Retain in-app download, checksum verification and update installation, with
+  automatic installation available as an optional setting.
+- License project code under GPL-3.0-only with the
+  [Section 7 additional permission](LICENSE-EXCEPTION.txt). Contributions use the
+  same terms without a CLA or copyright assignment. Releases through 1.18.0
+  retain MIT; third-party components keep their own terms and notices.
+
+### Fixed
+
+- Show release-specific What's new summaries in all 12 interface languages,
+  with the on-demand Settings process, new device support and German localization.
+  Link Full release notes to the current release tag. Reject stale or incomplete
+  summaries when the release version or changelog changes.
+- Preserve native Bluetooth error details and cancel timed-out reads without
+  starting overlapping workers; release cancellation resources on retirement.
+- Drain cancelled HID operations before releasing native or caller buffers.
+- Retry atomic status-file replacement when a concurrent reader briefly holds it.
+- Preserve tray recovery after Explorer restarts, DPI/theme changes and sleep.
+- Accept the native UI resource layout and legacy 1.18 update receipts, and
+  distinguish stable releases from previews to prevent same-version reinstalls.
+
+### Fixed in the C# app (review of the pre-release port)
+
+Several of these intentionally differ from the Python app.
+
+- Darmoshark Telink mice show "fully charged" when the receiver reports power state 2.
+- ATK N9 Pro: the serial port opens with DTR and RTS on, so receivers that wait for the
+  host's "port open" signal answer.
+- Standard HID battery: the list of all HID devices is no longer re-read in full every
+  30 s when one interface cannot be listed; it is re-read only when devices change.
+- Automatic updates:
+  - The last readiness check and the update handoff are one step, so Settings can no
+    longer open just before the app closes to install.
+  - "Check now" no longer waits behind an automatic attempt.
+  - Source, QA and demo runs no longer record a permanent "don't auto-update" block.
+  - A manual retry clears the old failure record in the saved settings at once.
+- Installer: `_internal` (the v1.18 runtime folder) is deleted only when it really is the
+  v1.18 PyInstaller runtime, so a user-chosen install folder's own `_internal` is kept.
+  The install-folder guard now has behavioural checks that CI compiles and runs.
+- Kept readings no longer show "charging" after a device goes quiet. HyperX Haste keeps
+  its last reading for at most 300 s. Semico, Niceboy, CROCIRIS, EVGA, Piao and Scyrox
+  readings that are kept show as asleep.
+- BatteryHub readers (Niceboy, Piao, Scyrox, Semico, Press Play) accept unknown report
+  lengths. They refuse a collection only when Windows reports a length too short for
+  the exchange.
+- Fractal: a report length of 0 reported by Windows counts as too short, not unknown.
+- Rapoo VT9 Pro: the receiver and cable share one listening budget, so one poll can no
+  longer block for about 24 s.
+- Device lists and device opens running at the same time on different threads can no
+  longer corrupt memory and crash the app: the bundled hidapi.dll now keeps its "last
+  error" text separately for each thread. Because of that, one brand's slow device list
+  (for example while Windows is still setting up a device) no longer makes other brands
+  wait for theirs.
+- Reliability:
+  - An invalid device path, or a failed report-length lookup, skips that collection
+    instead of failing the whole reader.
+  - Report-length lookups that fail are retried after 30 s.
+  - Reply timeouts use a monotonic clock.
+  - Logitech rolls back its per-receiver caches when a read times out or is cancelled.
+  - Phone Link treats any icon decode failure as "unconfirmed".
+  - The ATK F1 V3 SET_REPORT read keeps a reply that arrives while it is being
+    cancelled.
+- Diagnostics:
+  - The "standard-HID copy hidden" and Phone Link fallback lines are logged again,
+    once per device.
+  - The NuPhy Halo96 reader keeps only its last 20 diagnostic lines.
+- Tests:
+  - The golden "pending" list is pinned to an explicit allowlist.
+  - Discovery mode can no longer produce a passing run.
+  - Device-list normalisation drops only list-comprehension filters, not real
+    re-enumerations.
+
+### Ported from the Python `pre-release` branch
+
+Every change merged into the Python app's `pre-release` branch after v1.18.0, up to
+`761a1f2a`, is now in the C# app. The golden corpus was re-exported from that commit
+(33,064 observations). All observations replay in both corpus orders, with no pending
+records. The 8 Dark Project ME5 Pro wake-timer observations use their recorded uptime
+inputs through the provider's clock dependency; they do not assert that a new Windows
+session has the exporting PC's uptime.
+Not ported (not applicable to the C# app): the 1.18.1 version bump (`b843cc0`), the Python
+repository layout change (`0a0fb7a`) and the PyInstaller (`sys.frozen`) branch of the update
+runner from `449a85f`.
+From here on the C# app may intentionally differ from the Python app where that fixes a
+bug; the review-fix entries list each such difference.
+
+#### Added
 
 - Razer BlackWidow V4 Low-profile HyperSpeed on its receiver (`1532:02C9`, transaction id
   `0x9F`, interface 2) and cable (`02CC`, `0x1F`, interface 3), from OpenRazer PR #2700 (#703).
@@ -171,7 +270,7 @@ and the project follows [Semantic Versioning](https://semver.org/).
   receiver, whose battery field shows 0 % while the microphone is off. Both are
   unverified in Halo; see `docs/protocols.md`, "Ported BatteryHub batch 6".
 
-### Fixed
+#### Fixed
 
 - Pulsar's 1K Dongle (`3710:5402`) is no longer shown as "Pulsar X2 V3": it also ships
   with the Xlite V4, whose owner confirmed the level and charging on it, so it is
@@ -213,8 +312,6 @@ and the project follows [Semantic Versioning](https://semver.org/).
   of "Fantech Helios Go XD5"; its key is unchanged, so a rename carries over (#672).
 - GameSir G7 Pro on its dongle as `3537:6701`: Windows' constant "100 of 1000"
   battery report is no longer shown as 10 % (it said 10 % at 89 %, #665).
-- Identify the next pre-release as 1.18.1 and allow its updater to install the
-  stable 1.18.1 when available. Preview What's new uses the bundled changelog.
 - Name the shared Compx receiver (`3554:FA09`) "Compx 2.4 GHz keyboard" instead of
   "MCHOSE G75 Pro": AULA keyboards ship with it too, and an AULA F99 Pro was
   confirmed reading its level on it (#636).
@@ -257,9 +354,6 @@ and the project follows [Semantic Versioning](https://semver.org/).
   receivers every 15 seconds on their existing provider workers, so power cycles update the icons
   without waiting for the general battery interval. Quiet mode still suppresses
   these extra polls, and unplugged/disabled receivers stop refreshing.
-- Retry post-publication release and asset attestation verification when GitHub
-  has not yet made the proofs available. Persistent verification errors still
-  fail the workflow; publication and uploads are never repeated by these retries.
 - Show the charging indicator when Windows supplies a charging state for a connected Bluetooth device.
 
 ## [1.18.0] - 2026-11-27
@@ -403,34 +497,6 @@ and the project follows [Semantic Versioning](https://semver.org/).
   unknown. Test build 2 confirmed wired charging on hardware; the wireless replies with
   and without a wall charger differ only in the level byte
   ([#560](https://github.com/HeyOkay/HaloBattery/issues/560)).
-- Read the ATK F1 V3 Ultimate+ on its 2.4 GHz CompX 8K receiver (`373B:1278`)
-  with the shared 17-byte power query, so the tray shows its level (#571). This
-  dongle refuses the interrupt-OUT write, so the query goes out as HID
-  `SET_REPORT` and the reply is read from the same handle. On its USB cable the
-  mouse is `373B:12A7`: the same frame is read there, which is also where its
-  charging state comes from (the dongle is gone while the cable is in).
-- Port the cleanly documented BatteryHub device families: NuPhy WH80/Halo96 V2,
-  DARKRIM SHADOW, ATK Zero / 8K Nano / Mercury / Z87, Pulsar X2 V3 / Feinmann /
-  ZYWOO and the additional Keychron 4K, 1K and keyboard models. See
-  `docs/protocols.md`, "Ported BatteryHub device families".
-  These are protocol ports with offline fixtures only: none of the new models
-  has been tested on hardware in Halo, so their charging transitions are not
-  yet confirmed.
-- Port four more BatteryHub device families: Zebronics `3554:fc0a`, Semico
-  keyboards (`1a2c:8fff/a034/a036`), CROCIRIS X7 (`36f9:aa20`) and Scyrox
-  V12M (`395a:0006`). CROCIRIS reports charging; Semico shows charging while
-  its USB cable is in this PC; Zebronics and Scyrox have no confirmed charging
-  field and are marked unknown. Semico and Scyrox keep a sleeping device's
-  last reading greyed. None has been
-  hardware-tested in Halo yet. See `docs/protocols.md`, "Ported BatteryHub
-  families (second batch)".
-- Port four more BatteryHub device families: Niceboy MW400 (`248a:fa02`),
-  Press Play ICARUS V2 (`7768:6434`), EVGA X20 (`3842:2402` receiver /
-  `3842:2420` cable) and IPI PIAO mice (`372e:1014/1015/1028/1056`). Niceboy,
-  EVGA and PIAO report charging; Press Play has no charging field and is marked
-  unknown. A sleeping Niceboy, EVGA or PIAO mouse keeps its last reading
-  greyed. None has been hardware-tested in Halo yet. See `docs/protocols.md`,
-  "Ported BatteryHub families (third batch)".
 - Read the Attack Shark R11 Ultra on its 2.4 GHz CompX 8K receiver
   (`3554:FB44`) with the shared 17-byte power query, so the tray shows its
   level and charging state (#525).
@@ -2176,7 +2242,7 @@ First public release.
   in or unplugged.
 - Settings and the autostart entry are migrated from the app's earlier name, Battery Tray.
 
-[Unreleased]: ../../compare/v1.18.0...HEAD
+[2.0.0]: ../../compare/v1.18.0...v2.0.0
 [1.18.0]: ../../compare/v1.17.0...v1.18.0
 [1.17.0]: ../../compare/v1.15.0...v1.17.0
 [1.15.0]: ../../compare/v1.14.0...v1.15.0

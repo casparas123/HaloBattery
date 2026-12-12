@@ -53,6 +53,10 @@ inferred. Charging is shown only when Windows reports it unambiguously.
 |---|---|---|---|---|
 | [Bluetooth devices reporting battery through Windows](protocols.md#bluetooth-devices-tested-on-the-1more-sonoflow-headset) | Bluetooth | Windows-dependent | Verified | Tested examples include 1MORE SonoFlow, Audio-Technica and JBL Tune 760NC. |
 
+AirPods and Google Fast Pair earbuds give Windows no battery level. Two experimental
+readers, off until turned on in Settings > Advanced, take it from the advertisement
+the earbuds broadcast instead; see [Headsets & Audio](#headsets--audio).
+
 ## Mice
 
 | Device | Connection | Charging | Status | Notes |
@@ -272,6 +276,7 @@ inferred. Charging is shown only when Windows reports it unambiguously.
 
 | Device | Connection | Charging | Status | Notes |
 |---|---|---|---|---|
+| [AirPods, AirPods Pro (experimental)](protocols.md#airpods-experimental) | Bluetooth LE advertisement, listen only | Reported | Unverified | Off until turned on in Settings > Advanced. Earbuds and case in 10% steps; AirPods of the same model nearby can show instead of yours. |
 | [AKG N9 Hybrid](protocols.md#akg) | USB-C receiver | Not reported | Unverified |  |
 | [Akko Verge S9 Ultra](protocols.md#akko-verge-s9-ultra) | 2.4 GHz receiver; USB cable | USB-inferred | Verified |  |
 | [Alienware AW920H](protocols.md#alienware-aw920h) | 2.4 GHz receiver | Reported | Unverified |  |
@@ -294,6 +299,7 @@ inferred. Charging is shown only when Windows reports it unambiguously.
 | [DARKRIM SHADOW](protocols.md#darkrim-shadow) | USB receiver | Reported | Unverified | Coarse battery levels. |
 | [ENDORFY Viro Wireless](protocols.md#endorfy-viro-wireless) | 2.4 GHz receiver | Not reported | Unverified |  |
 | [Fractal Design Scape](protocols.md#fractal-design-scape) | 2.4 GHz receiver or USB-C | Reported | Unverified |  |
+| [Google Fast Pair earbuds, e.g. Pixel Buds (experimental)](protocols.md#google-fast-pair-earbuds-experimental) | Bluetooth LE advertisement, listen only | Reported | Unverified | Off until turned on in Settings > Advanced. Shown as "Fast Pair earbuds"; other Fast Pair earbuds nearby can show instead of yours. |
 | [HyperX Cloud Alpha 2](protocols.md#hyperx-cloud-alpha-2) | 2.4 GHz base station | Reported | Verified |  |
 | [HyperX Cloud Alpha Wireless](protocols.md#hyperx-cloud-alpha-wireless) | 2.4 GHz receiver | Reported | Unverified |  |
 | [HyperX Cloud Core Wireless](protocols.md#hyperx-cloud-core-wireless) | 2.4 GHz receiver or USB-C | Reported | Unverified | Approximate voltage-derived level. |

@@ -52,6 +52,18 @@ Exit HaloBattery before manually removing its local data. Removing settings or
 artwork resets the corresponding preferences and custom icons. Windows registry
 entries are separate from these files.
 
+## Experimental earbud readers
+
+The AirPods and Fast Pair earbud readers are off by default. Only while one of them
+is turned on, Windows' Bluetooth LE advertisement watcher runs in passive mode: it
+receives what nearby devices broadcast to everyone anyway, sends no scan request
+and connects to nothing. Of each advertisement only Apple's proximity-pairing
+message or Fast Pair's battery values are decoded, in memory. Senders' Bluetooth
+addresses are used only to tell devices apart while listening; they and the raw
+advertisements are never written to settings, history, logs or diagnostics, since
+the earbuds heard may be a bystander's. Turning a reader off stops listening and
+forgets what it heard.
+
 ## Phone Link cache
 
 The Phone Link provider reads two existing local JSON files in the current

@@ -55,6 +55,9 @@ public sealed class PollingCoordinator : IDisposable
     { ["logitech"] = 45, ["xinput"] = 35, ["razer"] = 25, ["turtlebeach"] = 30, ["jbl"] = 15, ["dji"] = 15, ["discovery"] = 10 };
     private static readonly (string, string)[] Conflicts = [("razer", "barracuda"), ("razer", "barracuda_x"), ("pulsar", "gwolves"),
         ("logitech", "astro"), ("logitech", "logitech_centurion"), ("aula_f108", "lofree")];
+    // The app registers one instance per admitted provider (129 with the #40 earbud readers);
+    // a fixed bound keeps per-pump work predictable.
+    public const int MaxRegistrations = 256;
     private readonly object _gate = new();
     private readonly Slot[] _slots;
     private readonly TimeProvider _time;
@@ -85,8 +88,8 @@ public sealed class PollingCoordinator : IDisposable
             throw new ArgumentOutOfRangeException(nameof(maxConcurrentReaders));
         _maxConcurrentReaders = maxConcurrentReaders;
         PollRegistration[] items = registrations.ToArray();
-        if (items.Length > 128 || items.Select(r => r.Provider).Distinct(ReferenceEqualityComparer.Instance).Count() != items.Length)
-            throw new ArgumentException("At most 128 distinct provider instances are supported.", nameof(registrations));
+        if (items.Length > MaxRegistrations || items.Select(r => r.Provider).Distinct(ReferenceEqualityComparer.Instance).Count() != items.Length)
+            throw new ArgumentException($"At most {MaxRegistrations} distinct provider instances are supported.", nameof(registrations));
         foreach (var item in items)
         {
             if (item.Provider is null || string.IsNullOrEmpty(item.Provider.Name) || item.Provider.Name.Length > 64 ||

@@ -62,9 +62,10 @@ public sealed class Phase4ProfileCompatibilityTests : IDisposable
     {
         var expected = JsonNode.Parse(Config118)!.AsObject();
         Assert.False(expected.ContainsKey("update_auto")); // The1.18 fixture remains unchanged.
-        expected["update_auto"] = false; // Exactly one explicit opt-in default added since 1.18 (Python #631).
+        expected["update_auto"] = false; // Explicit opt-in defaults added since 1.18: Python #631 ...
+        expected["enabled_providers"] = new JsonArray(); // ... and the opt-in device types (#40, Python #699).
         var loaded = Load118();
-        Assert.Equal(23, ConfigStore.CreateDefaults().Count);
+        Assert.Equal(24, ConfigStore.CreateDefaults().Count);
         Assert.False(ConfigStore.CreateDefaults()["update_auto"]!.GetValue<bool>());
         foreach (var key in ConfigStore.CreateDefaults().Select(p => p.Key))
             Assert.True(JsonNode.DeepEquals(expected[key], loaded[key]), key);
@@ -75,7 +76,8 @@ public sealed class Phase4ProfileCompatibilityTests : IDisposable
         Assert.True(preferences.Hidden(OldKey));
         Assert.Equal(0, preferences.Low(device));
         Assert.Equal("gamepad", preferences.Kind(device));
-        Assert.Equal(new[] { "future-provider", "razer" }, preferences.Disabled.OrderBy(x => x, StringComparer.Ordinal));
+        // The experimental earbud readers stay off until turned on (#40).
+        Assert.Equal(new[] { "airpods", "fastpair", "future-provider", "razer" }, preferences.Disabled.OrderBy(x => x, StringComparer.Ordinal));
         Assert.True(preferences.Flag("low_sound"));
         Assert.True(new ConfigStore(ConfigPath).Save(loaded));
         var reloaded = new ConfigStore(ConfigPath).Load();

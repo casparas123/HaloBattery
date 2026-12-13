@@ -226,7 +226,10 @@ public static partial class SmallVendorReadersAdapters
                 }
                 case "test_elite_keeps_its_identity_on_disconnect":
                 {
-                    Queue(Reply(PsLinkProvider.LinkId, [1, 0, 9]), Reply(PsLinkProvider.NameId, Encoding.ASCII.GetBytes("PULSE Elite")), Reply(PsLinkProvider.LinkId, [0]));
+                    // Deliberate difference (#669): a connected Elite also reads its B0 status for the
+                    // charging cable, which the Python record never queued. An empty B0 keeps charging
+                    // unknown, so the recorded DeviceStatus fields are unchanged.
+                    Queue(Reply(PsLinkProvider.LinkId, [1, 0, 9]), Reply(PsLinkProvider.NameId, Encoding.ASCII.GetBytes("PULSE Elite")), [], Reply(PsLinkProvider.LinkId, [0]));
                     var provider = new PsLinkProvider(fake, fake);
                     var online = Assert.Single(await Run(provider));
                     var offline = Assert.Single(await Run(provider));

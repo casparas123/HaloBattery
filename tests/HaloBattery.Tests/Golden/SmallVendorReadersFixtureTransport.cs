@@ -207,7 +207,26 @@ public static partial class SmallVendorReadersAdapters
                 _ => throw new InvalidDataException("Unsourced transcript operation " + op)
             });
         }
+        AddEliteStatusRead(r, steps);
         return PollKey(steps, r.Expected.GetProperty("return"), r.Record.GetProperty("enumeration"));
+    }
+
+    // Deliberate difference from the Python records (#669): a connected PULSE Elite also reads
+    // feature report B0 for its charging-cable bits, right after the A0 name. The two pinned
+    // records predate that read; their fixtures answer it with an empty report, which keeps
+    // charging unknown, so every recorded DeviceStatus field stays as Python observed it.
+    private static readonly HashSet<string> EliteStatusReadTests = new(StringComparer.Ordinal)
+    {
+        "test_bh_batch4.PsLinkTest.test_elite_does_not_need_earbud_report",
+        "test_bh_batch4.PsLinkTest.test_elite_keeps_its_identity_on_disconnect",
+    };
+
+    private static void AddEliteStatusRead(GoldenObservation r, List<WireStep> steps)
+    {
+        if (r.Provider != "pslink" || !EliteStatusReadTests.Contains(r.Test)) return;
+        int name = steps.FindIndex(s => s.Op == "get_feature_report" && s.Arg == HaloBattery.Core.Providers.Vendors.PsLinkProvider.NameId);
+        if (name < 0) return; // a disconnected poll never reads the name or the status
+        steps.Insert(name + 1, new("get_feature_report", "", HaloBattery.Core.Providers.Vendors.PsLinkProvider.ReportLength, HaloBattery.Core.Providers.Vendors.PsLinkProvider.StatusId, null, null));
     }
 
     private static string PollKey(IEnumerable<WireStep> steps, JsonElement statuses, JsonElement enumerations) =>

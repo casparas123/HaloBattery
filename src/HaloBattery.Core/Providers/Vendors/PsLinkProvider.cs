@@ -13,7 +13,11 @@ namespace HaloBattery.Core.Providers.Vendors;
 ///     B0  device status; byte 55 holds the two earbud levels as nibbles
 ///         (low = left, high = right, each on a 0-15 scale)
 /// PULSE Explore publishes the lower earbud; PULSE Elite uses byte 3 of report 82 instead,
-/// also on a 0-15 scale. Charging is unknown for both. Other device names are not interpreted.
+/// also on a 0-15 scale. For the Elite, bits 1-2 of B0 byte 39 are both set while its
+/// charging cable is in and both clear without it (#669, captured by @URZZUS on one
+/// headset: plug/unplug cycles at 33 %, 40 % and 100 %, wall charger and PC USB). Any other value leaves charging unknown. At 100 % the cable bit is reported as
+/// charging, which DeviceStatus turns into "full" (on power and fully charged). Charging is
+/// unknown for the Explore. Other device names are not interpreted.
 /// Sources: providers/pslink.py and tests/test_bh_batch4.py (Python #581 b90bf6b8 and
 /// b7e2e4f9 "Add Sony PULSE Elite battery reporting"); BatteryHub 1.1.1
 /// src/drivers/playstation_link.cpp (GPL-3.0-or-later; protocol reference only) for the
@@ -22,7 +26,8 @@ namespace HaloBattery.Core.Providers.Vendors;
 public sealed class PsLinkProvider : IDeviceProvider
 {
     public const ushort Vid = 0x054c, Pid = 0x0ecc;
-    public const int ReportLength = 64, LevelsAt = 55;
+    public const int ReportLength = 64, LevelsAt = 55, EliteCableAt = 39;
+    public const byte EliteCableMask = 0x06;
     public const byte LinkId = 0x82, NameId = 0xa0, StatusId = 0xb0;
     public const string DeviceNameExplore = "PULSE Explore", EliteName = "PULSE Elite";
     public const string Key = "pslink:0ecc", EliteKey = "pslink:0ecc:elite";
@@ -50,6 +55,16 @@ public sealed class PsLinkProvider : IDeviceProvider
         if (report.Length < 4 || report[0] != LinkId || report[1] != 1) return null;
         int raw = report[3];
         return raw <= 15 ? NibbleToPercent(raw) : null;
+    }
+
+    /// <summary>Whether a PULSE Elite's charging cable is in, from its B0 status report:
+    /// true with both cable bits set, false with both clear, null for anything else.</summary>
+    public static bool? ParseEliteCable(ReadOnlySpan<byte> report)
+    {
+        if (report.Length == 0) return null;
+        var b = Feature(report, StatusId);
+        if (b.Length <= EliteCableAt || b[0] != StatusId) return null;
+        return (b[EliteCableAt] & EliteCableMask) switch { EliteCableMask => true, 0 => false, _ => null };
     }
 
     /// <summary>The report with its id at byte 0, prepending it when the backend dropped it.</summary>
@@ -147,7 +162,14 @@ public sealed class PsLinkProvider : IDeviceProvider
             var level = ParseEliteLevel(rawLink);
             if (level is null) { diagnostics.Add("  no valid Elite battery level"); return []; }
             diagnostics.Add($"  estimated {level}% ({rawLink![3]}/15)");
-            return [new(EliteKey, EliteName, level, Source: "pslink", Kind: "headset", ChargingKnown: false)];
+            token.ThrowIfCancellationRequested();
+            var eliteStatus = Get(dev, StatusId);
+            bool? cable = eliteStatus is null ? null : ParseEliteCable(eliteStatus);
+            if (eliteStatus is null) diagnostics.Add("  no status report; charging unknown");
+            else diagnostics.Add(eliteStatus.Length > EliteCableAt
+                ? $"  status byte {EliteCableAt}: {eliteStatus[EliteCableAt]:x2} -> " + (cable switch { true => "cable in", false => "no cable", null => "charging unknown" })
+                : "  short status report; charging unknown");
+            return [new(EliteKey, EliteName, level, cable == true, Source: "pslink", Kind: "headset", ChargingKnown: cable is not null)];
         }
         if (model != DeviceNameExplore)
         {

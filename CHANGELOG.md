@@ -4,6 +4,16 @@ All notable changes to Halo Battery are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- PULSE Elite on the PlayStation Link adapter: charging from the headset's cable
+  state (#669, decoded by @URZZUS). Below 100 % the icon shows charging while the
+  cable is in; at 100 % with the cable it shows as full. Because charging is now
+  known, the low battery alert can fire for it: Halo holds low alerts while a
+  device's charging state is unknown.
+
 ## [2.0.0] - 2026-12-12
 
 ### Changed

@@ -2681,8 +2681,18 @@ the case level are not decoded. Source: BatteryHub
 
 Uses the same adapter and HID collection as PULSE Explore. When feature report
 `A0` identifies `PULSE Elite` and byte 1 of report `82` is 1, byte 3 of
-`82` gives a 0..15 battery level. Halo rounds the corresponding percentage;
-charging is not decoded. No driver changes or configuration writes.
+`82` gives a 0..15 battery level. Halo rounds the corresponding percentage.
+No driver changes or configuration writes.
+
+Charging comes from feature report `B0`: bits 1-2 of byte 39 (counting the
+report id as byte 0) are `0x06` while the charging cable is in and `0x00`
+without it. Report `82` shows no repeatable change with the cable. Any other
+value, or no `B0` answer, leaves charging unknown. The bits follow the cable,
+not active charging: at 100 % they still read `0x06` while the headset's own
+charging light is off, so Halo shows a full headset on power rather than
+"charging". Captured by @URZZUS on one headset and adapter in #669 (plug/unplug
+cycles at 33 %, 40 % and 100 %, with a wall charger and with the PC's USB port);
+the C# reader is untested on hardware.
 Reference: [pslink-libusb's protocol implementation](https://github.com/Jprnp/pslink-libusb/blob/main/app/PulseTray/WinUsbDevice.cs).
 Read at full charge on Windows with the stock HID driver and a `054c:0ecc`
 adapter; not verified across the entire discharge range.

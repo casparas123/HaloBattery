@@ -323,7 +323,7 @@ inferred. Charging is shown only when Windows reports it unambiguously.
 | [MOONDROP GM01 Pro](protocols.md#moondrop-gm01-pro) | 2.4 GHz receiver or USB | USB-inferred | Unverified | Cable charging inferred; last receiver level retained. |
 | [ONIKUMA B2](protocols.md#bluetooth-only-headset-limits) | Bluetooth | Windows-dependent | Partial | Battery via Bluetooth only; USB and receiver are unsupported. |
 | [Plantronics Voyager 8200 UC](protocols.md#plantronics-voyager-8200-uc-bt600-adapter) | BT600 adapter | Reported | Verified |  |
-| [PULSE Elite](protocols.md#pulse-elite) | PlayStation Link adapter | Not reported | Verified |  |
+| [PULSE Elite](protocols.md#pulse-elite) | PlayStation Link adapter | Reported | Verified | The charging mark shows the cable; at full charge it shows as full. |
 | [PULSE Explore](protocols.md#pulse-explore) | PlayStation Link adapter | Not reported | Unverified | Shows the lower earbud level. |
 | [Razer Barracuda Pro](protocols.md#razer-barracuda-pro-24-ghz) | 2.4 GHz receiver | Reported | Verified |  |
 | [Razer Barracuda X (2022)](protocols.md#razer-barracuda-x-2022-24-ghz) | 2.4 GHz receiver | Varies | Verified | Approximate voltage-derived level and charging estimate. |

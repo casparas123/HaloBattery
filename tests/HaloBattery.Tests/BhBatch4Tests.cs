@@ -215,6 +215,7 @@ public sealed class BhBatch4Tests
     private static byte[] Ascii(string text) => System.Text.Encoding.ASCII.GetBytes(text);
     private static HidDeviceInfo PsInfo() => Info(PsLinkProvider.Vid, PsLinkProvider.Pid, 0xff01, 0x20, iface: 3, path: "p");
     private static byte[] Status(byte levels) { var b = Reply(PsLinkProvider.StatusId); b[PsLinkProvider.LevelsAt] = levels; return b; }
+    private static byte[] EliteStatus(byte cable) { var b = Reply(PsLinkProvider.StatusId); b[PsLinkProvider.EliteCableAt] = cable; return b; }
 
     [Fact]
     public void PsLinkLevels()
@@ -281,7 +282,9 @@ public sealed class BhBatch4Tests
     [Fact]
     public async Task PsLinkEliteKeepsItsIdentityOnDisconnect()
     {
-        var fake = new BhBatch456Hid([PsInfo()], features: [Reply(PsLinkProvider.LinkId, 0x01, 0x00, 0x09), Reply(PsLinkProvider.NameId, Ascii("PULSE Elite")), Reply(PsLinkProvider.LinkId, 0x00)]);
+        // #669: a connected Elite now also reads its B0 status (cable bits), so the
+        // first poll consumes one more feature report than the Python fixture queued.
+        var fake = new BhBatch456Hid([PsInfo()], features: [Reply(PsLinkProvider.LinkId, 0x01, 0x00, 0x09), Reply(PsLinkProvider.NameId, Ascii("PULSE Elite")), EliteStatus(0x00), Reply(PsLinkProvider.LinkId, 0x00)]);
         var provider = new PsLinkProvider(fake);
         var online = Assert.Single(await provider.PollAsync());
         var offline = Assert.Single(await provider.PollAsync());
@@ -289,6 +292,65 @@ public sealed class BhBatch4Tests
         Assert.Equal((PsLinkProvider.EliteKey, 60), (online.Key, online.Level!.Value));
         Assert.Equal((PsLinkProvider.EliteKey, (int?)null, false, false), (offline.Key, offline.Level, offline.Online, offline.ChargingKnown));
         Assert.Equal("PULSE Elite", offline.Name);
+    }
+
+    [Theory]
+    [InlineData(0x06, true)]
+    [InlineData(0x00, false)]
+    [InlineData(0xff, true)]   // only bits 1-2 count
+    [InlineData(0xf9, false)]
+    [InlineData(0x02, null)]
+    [InlineData(0x04, null)]
+    public void PsLinkEliteCableBitsAreBothOrNothing(int value, bool? cable)
+    {
+        Assert.Equal(cable, PsLinkProvider.ParseEliteCable(EliteStatus((byte)value)));
+    }
+
+    [Fact]
+    public void PsLinkEliteCableNeedsAStatusReportLongEnough()
+    {
+        Assert.Null(PsLinkProvider.ParseEliteCable([]));
+        Assert.Null(PsLinkProvider.ParseEliteCable(EliteStatus(0x06)[..PsLinkProvider.EliteCableAt]));
+        // Without its id the report is still accepted (the backend dropped it).
+        Assert.True(PsLinkProvider.ParseEliteCable(EliteStatus(0x06)[1..]));
+    }
+
+    // #669 (@URZZUS): B0 byte 39 & 0x06 is 0x06 with the cable in and 0x00 without, at 33 %,
+    // 40 % and 100 %. Below 100 % the cable means charging; at 100 % it becomes "full".
+    [Theory]
+    [InlineData(0x09, 0x06, 60, true)]
+    [InlineData(0x09, 0x00, 60, false)]
+    [InlineData(0x0f, 0x06, 100, true)]
+    [InlineData(0x0f, 0x00, 100, false)]
+    public async Task PsLinkEliteReportsItsChargingCable(int raw, int cableByte, int level, bool charging)
+    {
+        var fake = new BhBatch456Hid([PsInfo()], features: [Reply(PsLinkProvider.LinkId, 0x01, 0x00, (byte)raw), Reply(PsLinkProvider.NameId, Ascii("PULSE Elite")), EliteStatus((byte)cableByte)]);
+        var provider = new PsLinkProvider(fake);
+        var found = Assert.Single(await provider.PollAsync());
+        Assert.Equal((PsLinkProvider.EliteKey, level, charging, true), (found.Key, found.Level!.Value, found.Charging, found.ChargingKnown));
+        Assert.False(fake.Written);
+        Assert.Contains(provider.Diagnostics, line => line.Contains("status byte 39", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task PsLinkEliteAtFullWithTheCableIsShownFull()
+    {
+        var fake = new BhBatch456Hid([PsInfo()], features: [Reply(PsLinkProvider.LinkId, 0x01, 0x00, 0x0f), Reply(PsLinkProvider.NameId, Ascii("PULSE Elite")), EliteStatus(0x06)]);
+        var found = Assert.Single(await new PsLinkProvider(fake).PollAsync()).WithPowerState();
+        Assert.Equal((100, true, true), (found.Level!.Value, found.Full, found.ChargingKnown));
+    }
+
+    [Fact]
+    public async Task PsLinkEliteWithAnUnclearOrMissingStatusLeavesChargingUnknown()
+    {
+        var unclear = new BhBatch456Hid([PsInfo()], features: [Reply(PsLinkProvider.LinkId, 0x01, 0x00, 0x05), Reply(PsLinkProvider.NameId, Ascii("PULSE Elite")), EliteStatus(0x02)]);
+        var a = Assert.Single(await new PsLinkProvider(unclear).PollAsync());
+        Assert.Equal((33, false, false), (a.Level!.Value, a.Charging, a.ChargingKnown));
+        var missing = new BhBatch456Hid([PsInfo()], features: [Reply(PsLinkProvider.LinkId, 0x01, 0x00, 0x05), Reply(PsLinkProvider.NameId, Ascii("PULSE Elite"))]);
+        var provider = new PsLinkProvider(missing);
+        var b = Assert.Single(await provider.PollAsync());
+        Assert.Equal((33, false, false), (b.Level!.Value, b.Charging, b.ChargingKnown));
+        Assert.Contains("  no status report; charging unknown", provider.Diagnostics);
     }
 
     [Fact]

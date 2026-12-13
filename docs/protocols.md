@@ -1323,6 +1323,17 @@ at byte 6 and charging at byte 7; its checksum must make the frame sum `55`.
 pins MousePower's exchange and records a 90% hardware reply on `1074`.
 The alternate `1084` target remains unverified on hardware.
 
+### DAREU 2.4G keyboard receiver (260D:0042)
+
+**Connection:** DAREU's `USB 2.4G Receiver` `260D:0042`, consumer collection `000C:0001` on interface 3 (the one with a 65-byte feature report). The DAREU EK75 Pro and the Husky Nomadic (HTG800) ship with this receiver; both show the same ten collections.
+
+Read with the two feature reads of DAREU's own web driver (`dr.dareu.com` 1.3.26: `products/0042/0042.json` is a Type 2 dongle with FwType 0, handled by `TgDongleHidDevice` in `js/device/tgdevice.js`). A request is 64 bytes after the report ID, `<target> <size> <class> <command>`, target = slot << 4; the reply repeats the header with `2` in the low nibble of its first byte, payload from byte 6:
+
+- slot 0, class `00`, command `A0` (wireless connect status): byte 6 is the slot count, then three bytes per slot: status (`1` = connected) and the product id, big endian.
+- slot n, class `07`, command `80` (battery status): byte 6 is the status (`1` or `2` = charging, as DAREU's own battery page shows it), byte 7 the level in percent.
+
+DAREU's driver uses report ID `00` for this firmware type. TaskbarVitals reads the same exchange with report ID `0A` and confirmed it on the EK75 Pro's cable (`260D:0046`, not read by Halo yet), so `00` is tried first and `0A` when Windows refuses it or nothing answers; the one that works is kept. The icon is a neutral **DAREU keyboard (2.4 GHz)** because the receiver doesn't say which keyboard is paired; the paired product id goes to the Diagnostics file. With no keyboard connected the last reading stays greyed for up to 300 s. **Unverified** - a test build is out for [#727](https://github.com/HeyOkay/HaloBattery/issues/727).
+
 ### EWEADN S9 and H2
 
 **Connection:** receiver `089d:062f`, collection `ff01:0010`.

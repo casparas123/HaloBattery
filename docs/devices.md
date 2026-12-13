@@ -240,9 +240,11 @@ inferred. Charging is shown only when Windows reports it unambiguously.
 | [AULA F99 Pro](protocols.md#mchose-g75-pro-or-aula-f99-pro) | 2.4 GHz receiver | Reported | Verified | Shown as Compx 2.4 GHz keyboard; charging unconfirmed. |
 | [CHERRY MX 3.0S Wireless](protocols.md#cherry-mx-30s-wireless) | 2.4 GHz receiver or USB | Reported | Unverified |  |
 | [Corsair K65 PLUS Wireless](protocols.md#corsair-k65-plus-wireless) | Slipstream receiver | Not reported | Unverified |  |
+| [DAREU EK75 Pro](protocols.md#dareu-24g-keyboard-receiver-260d0042) | 2.4 GHz receiver | Reported | Unverified |  |
 | [Epomaker G84 HE](protocols.md#royuan-24-ghz-keyboards-31514011) | 2.4 GHz receiver | USB-inferred | Partial | Sleeping or charging can distort cached level; USB level withheld. |
 | [Epomaker TH80 ISO and compatible ROYUAN keyboards](protocols.md#royuan-24-ghz-keyboards-31514011) | 2.4 GHz receiver or USB | USB-inferred | Partial | TH80 ISO level confirmed; receiver charging unknown. |
 | [GANSS GS3075T](protocols.md#ganss-gs3075t) | 2.4 GHz receiver | Reported | Verified |  |
+| [Husky Nomadic](protocols.md#dareu-24g-keyboard-receiver-260d0042) | 2.4 GHz receiver | Reported | Unverified |  |
 | [Keychron K5 Max](protocols.md#keychron-additions) | Receiver or USB | Reported | Unverified |  |
 | [Keychron Q6 Ultra 8K](protocols.md#keychron-additions) | Receiver or USB | Reported | Unverified |  |
 | [LEOBOG Hi75C Pro](protocols.md#pulsar-x2-v2-mini-pulsar-x2-crazylight-mini-atk-vxe-r1-se-vxe-r1-pro-max) | Compatible Compx receiver | Reported | Unverified | Only the compatible receiver variant is read. |

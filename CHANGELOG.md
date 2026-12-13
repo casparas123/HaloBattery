@@ -4,6 +4,15 @@ All notable changes to Halo Battery are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Keyboards on DAREU's 2.4 GHz receiver `260D:0042`, such as the DAREU EK75 Pro and the
+  Husky Nomadic (#727), read with the two queries DAREU's own driver sends, under a
+  neutral "DAREU keyboard (2.4 GHz)" icon. The DAREU settings entry now reads
+  "DAREU mice and keyboards". Unverified on hardware.
+
 ## [2.1.0] - Unreleased
 
 ### Changed

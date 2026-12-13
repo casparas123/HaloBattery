@@ -79,6 +79,8 @@ public sealed class WLmouseTests(Xunit.Abstractions.ITestOutputHelper output)
     [InlineData(0xa881)]
     [InlineData(0xa870)]
     [InlineData(0xa871)]
+    [InlineData(0xa885)]
+    [InlineData(0xa886)]
     public void FeatureGateRequiresExactCollectionAndRejectsMissingUsage(int pid)
     {
         Assert.True(WLmouseProvider.IsFeatureCollection((ushort)pid, 0xffff, 0));
@@ -126,6 +128,46 @@ public sealed class WLmouseTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Single(radio.Sent); // the cable is charging: the receiver is skipped
         fixture.Entries = [receiver];
         var back = Assert.Single(await provider.PollAsync()); Reading([back], 64, false, true); Assert.Equal("WLmouse Beast X Pro", back.Name);
+        Assert.Equal(2, radio.Sent.Count); Assert.Equal(fixture.Opens, fixture.Closes);
+    }
+
+    [Fact]
+    public async Task TheBeastXMiniReceiverLayoutFrom658GetsOneQueryOnFfff0000()
+    {
+        // Every collection #658's 1.18.0 diagnostics list for 36A7:A885 ("WLmouse mini
+        // receiver"), and the reply the owner got by sending this query himself
+        // (a1 00 02 02 00 83 00 3c = 60 %, on battery). Only interface 2 ffff:0000 is asked.
+        (int Iface, ushort Page, ushort Usage)[] layout =
+            [(0, 0x0001, 0x0002), (1, 0xffff, 0x0001), (1, 0x000c, 0x0001), (1, 0x0001, 0x0080),
+             (1, 0x0001, 0x0006), (1, 0xffa0, 0x0001), (2, 0xffff, 0x0000)];
+        var fixture = new Fixture(); var pucks = new Dictionary<(int, ushort, ushort), Puck>();
+        foreach (var (iface, page, usage) in layout)
+        {
+            var info = Entry(0xa885, iface, page, usage, "WLmouse mini receiver");
+            info = info with { Path = Encoding.ASCII.GetBytes(Encoding.ASCII.GetString(info.Path) + $"&{page:x4}{usage:x4}") };
+            pucks[(iface, page, usage)] = fixture.Add(info, new() { Feature = Feature(60) });
+        }
+        var status = Assert.Single(await new WLmouseProvider(fixture, fixture.Clock).PollAsync());
+        Reading([status], 60, false, true); Assert.Equal("WLmouse Beast X Mini", status.Name);
+        Assert.Equal([(2, (ushort)0xffff, (ushort)0)], pucks.Where(pair => pair.Value.Sent.Count != 0).Select(pair => pair.Key));
+        Assert.Equal(Query(), Assert.Single(pucks[(2, 0xffff, 0)].Sent)); Assert.Equal(fixture.Opens, fixture.Closes);
+    }
+
+    [Fact]
+    public async Task BeastXMiniReceiverAndCableShareOneIcon()
+    {
+        // #658: A885 receiver and A886 cable (WL MOUSE HUB "BEAST MINI"); the charging cable wins.
+        var fixture = new Fixture();
+        var receiver = Entry(0xa885, 2, product: "WLmouse mini receiver"); var cable = Entry(0xa886, 2, product: "WLmouse BEAST MINI");
+        var radio = fixture.Add(receiver, new() { Feature = Feature(60) });
+        var usb = new Puck { Feature = Feature(61, 1) }; fixture.Pucks[Encoding.ASCII.GetString(cable.Path)] = usb;
+        var provider = new WLmouseProvider(fixture, fixture.Clock);
+        var wireless = Assert.Single(await provider.PollAsync()); Reading([wireless], 60, false, true); Assert.Equal("WLmouse Beast X Mini", wireless.Name);
+        fixture.Entries = [receiver, cable];
+        var charging = Assert.Single(await provider.PollAsync()); Reading([charging], 61, true, true); Assert.Equal("WLmouse Beast X Mini", charging.Name);
+        Assert.Single(radio.Sent); // the cable is charging: the receiver is skipped
+        fixture.Entries = [receiver];
+        var back = Assert.Single(await provider.PollAsync()); Reading([back], 60, false, true); Assert.Equal("WLmouse Beast X Mini", back.Name);
         Assert.Equal(2, radio.Sent.Count); Assert.Equal(fixture.Opens, fixture.Closes);
     }
 

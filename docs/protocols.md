@@ -1218,6 +1218,21 @@ charging cable plugged in (97 %, charging). Whether that reading came from the
 cable id itself is still unverified. The receiver and the cable share one icon,
 and a charging cable wins.
 
+### WLmouse Beast X Mini
+
+**Connection:** receiver (`36A7:A885`, product `WLmouse mini receiver`) or USB
+cable (`36A7:A886`).
+
+The same report-0 feature query as the Beast X Max on `ffff:0000`. Both ids come
+from WL MOUSE HUB 1.0.47's model table (`gm.wlmouse.gg/Config/env-models.json`,
+entry `BEAST MINI`: `PIDWireless4K8K` `A885`, `PIDWired` `A886`), with the same
+entry shape and `IsNewProtocol` flag as the confirmed `BEAST MAX` and `SWORD X`.
+The 1.18.0 diagnostics in [#658](https://github.com/HeyOkay/HaloBattery/issues/658)
+show `ffff:0000` on interface 2 of the receiver, and the owner sent this query
+himself with hidapi: `00 a1 00 02 02 00 83 00 3c` (60 %, on battery). Halo's own
+reader hasn't been confirmed on this mouse yet. The receiver and the cable share
+one icon, and a charging cable wins.
+
 ### Akko Verge S9 Ultra
 
 **Connection:** 2.4 GHz dongle (`36EB:1087`, product `Akko S9 Ultra_Dongle`); Bluetooth carries a level through Windows and needs no reader here.

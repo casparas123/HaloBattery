@@ -13,6 +13,10 @@ and the project follows [Semantic Versioning](https://semver.org/).
   the battery level, so the mouse didn't appear (#720). Ids from WL MOUSE HUB's model
   table; the receiver and charging with the cable in were confirmed by the owner
   with a 1.18 test build.
+- WLmouse Beast X Mini on its receiver (`36A7:A885`) and cable (`A886`) is now read
+  (#658). Its ids were missing from the WLmouse list, so the mouse didn't appear. Ids
+  from WL MOUSE HUB's model table; the receiver answers the same battery query as
+  the other WLmouse receivers.
 
 ## [2.0.0] - 2026-12-12
 

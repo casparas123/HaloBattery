@@ -55,6 +55,11 @@ public sealed class WLmouseProvider : IDeviceProvider
         // the confirmed BEAST MAX and SWORD X. #720's diagnostics: A870 has ffff:0000 on
         // interface 2 and no heartbeat, so it showed nothing while it was unlisted.
         0xa870 or 0xa871 => "WLmouse Beast X Pro",
+        // #658: the same WL MOUSE HUB table ("BEAST MINI": PIDWireless4K8K A885, PIDWired
+        // A886). #658's diagnostics: A885 ("WLmouse mini receiver") has ffff:0000 on
+        // interface 2, and the owner's own hidapi run of this query got 00 a1 00 02 02 00 83
+        // 00 3c (60 %, on battery).
+        0xa885 or 0xa886 => "WLmouse Beast X Mini",
         _ => null
     };
 
@@ -63,7 +68,7 @@ public sealed class WLmouseProvider : IDeviceProvider
 
     // providers/wlmouse.py RECEIVERS (a mouse on the cable has its own PID).
     public static bool IsReceiver(ushort pid, IReadOnlyList<HidDeviceInfo> ifaces) =>
-        (ifaces.Count != 0 && (ifaces[0].Product ?? "").Contains("RECEIVER", StringComparison.OrdinalIgnoreCase)) || pid is 0xa887 or 0xa868 or 0xa880 or 0xa878 or 0xa856 or 0xa860 or 0xa870;
+        (ifaces.Count != 0 && (ifaces[0].Product ?? "").Contains("RECEIVER", StringComparison.OrdinalIgnoreCase)) || pid is 0xa887 or 0xa868 or 0xa880 or 0xa878 or 0xa856 or 0xa860 or 0xa870 or 0xa885;
 
     public static byte[] BuildQuery()
     {

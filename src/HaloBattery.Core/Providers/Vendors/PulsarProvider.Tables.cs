@@ -92,7 +92,22 @@ public sealed partial class PulsarProvider
         {
             [0x3854] = "G-Wolves mouse (8K receiver)",
         },
+        // #738: the Pulsar Xlite Mini Wireless's own Compx receiver. 25A7:FA7C is also the Fantech
+        // Helios Go XD5 / VGN F1 receiver (FantechProvider, feature reports), so only a receiver that
+        // names itself "Xlite Mini Wireless" is read here (RequiredProduct).
+        [0x25a7] = new Dictionary<ushort, string>
+        {
+            [0xfa7c] = "Pulsar Xlite Mini Wireless",
+        },
     };
+    /// <summary>Ids shared with other makers' receivers: read only collections whose Windows
+    /// product string is exactly this (trimmed, case-insensitive).</summary>
+    public static IReadOnlyDictionary<(ushort Vid, ushort Pid), string> RequiredProduct { get; } = new Dictionary<(ushort, ushort), string>
+    {
+        [(0x25a7, 0xfa7c)] = "Xlite Mini Wireless",
+    };
+    public static bool ProductAllowed(ushort vid, ushort pid, string? product) =>
+        !RequiredProduct.TryGetValue((vid, pid), out var required) || string.Equals((product ?? "").Trim(), required, StringComparison.OrdinalIgnoreCase);
     /// <summary>Pulsar ids (vendor 0x3710) whose mouse is asked for its model, and how it is connected.</summary>
     public static IReadOnlyDictionary<ushort, string> ModelPids { get; } = new Dictionary<ushort, string>
     {

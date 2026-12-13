@@ -165,6 +165,7 @@ inferred. Charging is shown only when Windows reports it unambiguously.
 | [Pulsar X2 V2 Mini](protocols.md#pulsar-x2-v2-mini-pulsar-x2-crazylight-mini-atk-vxe-r1-se-vxe-r1-pro-max) | 2.4 GHz receiver; USB cable | Reported | Verified |  |
 | [Pulsar X2 V3 / X2 V3 Mini / X2 V3 eS](protocols.md#pulsar-x2-v3-feinmann-and-zywoo) | 1K or 8K receiver; supported USB cable | Reported | Unverified |  |
 | [Pulsar X2N CrazyLight Mini](protocols.md#pulsar-mice-on-the-8k-dongle-gen2-model-names) | 8K receiver; USB cable | Reported | Verified |  |
+| [Pulsar Xlite Mini Wireless](protocols.md#pulsar-x2-v2-mini-pulsar-x2-crazylight-mini-atk-vxe-r1-se-vxe-r1-pro-max) | 2.4 GHz receiver | Reported | Unverified |  |
 | [Pulsar Xlite V4 (1K receiver)](protocols.md#pulsar-x2-v3-feinmann-and-zywoo) | 1K receiver | Reported | Verified |  |
 | [Rapoo VT7 Gen 2 / VT9 Pro V2](protocols.md#rapoo-vt7-and-vt9-pro-v2) | 2.4 GHz receiver; USB cable for VT7 Gen 2 | Reported | Unverified |  |
 | [Rapoo VT9 Pro (original)](protocols.md#passive-inphic--attack-shark-and-rapoo-readers) | 2.4 GHz receiver; USB cable | Reported | Verified |  |

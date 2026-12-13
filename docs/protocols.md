@@ -1046,6 +1046,8 @@ The ATK X1 Pro 1K dongle (373B:101A, #230), the ATK Fire X 8K (373B:101B) and th
 its receiver publishes ff02:0002 and no ff42 at all, so it is read here rather than by
 the bragi path. The Teevolution Terra Pro (3554:F523, #300) is the same exchange behind the 'RapidSync' product string, with its vendor collection on interface 2. Its 1K sibling `3554:F520` is the same reader and is now claimed too; **confirmed on hardware** by @7-1ME in #448 at 100% (4235 mV). The ATK X1 Pro is [confirmed on hardware by @gnrlk3nobi](https://github.com/HeyOkay/HaloBattery/issues/230#issuecomment-6631717770) in #230: it read immediately, the level stayed within about 5 % of ATK HUB in both states (the two apps sample at different moments, so the sign flips), and the charging state followed the cable. The keyboard receiver and the Fire X 8K are still waiting for their testers.
 
+The Pulsar Xlite Mini Wireless's own receiver `25A7:FA7C` ("Compx" / "Xlite Mini Wireless", [#738](https://github.com/HeyOkay/HaloBattery/issues/738)) lists the same `ff02:0002` control collection on interface 1, next to `ff04:0002`, like the G-Wolves 8K receiver above. It is read with the same frame. `25A7:FA7C` is also the Fantech Helios Go XD5 / VGN F1 receiver (read with feature reports by the Fantech reader), so this reader takes only a receiver whose Windows product string is exactly "Xlite Mini Wireless". **Unverified** - a test build is out for #738.
+
 ### Attack Shark R5 Ultra
 
 **Connection:** 2.4 GHz receiver (373E:0047)

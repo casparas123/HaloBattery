@@ -238,7 +238,7 @@ public sealed partial class PulsarProvider : IDeviceProvider, IRefreshIntervalPr
             // and the cable's reply decides before any shared level tracker is updated (#694).
             foreach (var product in vendor.Value.OrderBy(p => !ReceiverOf.ContainsKey($"pulsar:{vendor.Key:x4}{p.Key:x4}")))
             {
-                ushort vid = vendor.Key, pid = product.Key; var mine = infos.Where(d => d.ProductId == pid).ToArray(); if (mine.Length == 0) continue;
+                ushort vid = vendor.Key, pid = product.Key; var mine = infos.Where(d => d.ProductId == pid && ProductAllowed(vid, pid, d.Product)).ToArray(); if (mine.Length == 0) continue;
                 bool redragon4k = IsRedragon4k(vid, pid);
                 // The refresh re-reads every receiver this provider covers,
                 // so it is slower than the ATK N9 Pro's single serial port.

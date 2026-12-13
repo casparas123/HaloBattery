@@ -709,6 +709,12 @@ Sources: INPHIC HUB's own parse (the vendor app the reporter linked in [#160](ht
 
 The same feature report exchange as the WLmouse and G-Wolves mice (`00 00 02 02 00 83` out, `a1 00 02 02 00 83 <charging> <battery %>` back), on the vendor collection `ffff:0000` of interface 2 only; protocol from Sheroune/lamzu-battery-monitory (MIT). Confirmed on a Maya X on its 8K dongle
 
+### LAMZU 8K Dongle V2 (Thorn V2, Maya M)
+
+**Connection:** 8K Dongle V2 (`37B0:002E`, "LAMZU 8K Dongle V2 Dongle") or the Thorn V2 cable (`37B0:0040`)
+
+LAMZU's own web driver (`www.xvalleyinno.top/LAMZU`, `Config/env-models.json`) lists `37B0:002E` as the 4K/8K receiver of both the "MAYA M(54H20)" and the "THORN V2(54H20)" (UI folder `THORNV2_3955`, cable `37B0:0040`), so the receiver can't name the mouse and is shown as "LAMZU 8K Dongle V2". That driver is the same Aurora web driver as WL MOUSE HUB, and the receiver has the Maya X's layout (vendor collection `ffff:0000` on interface 2; interface 1 also carries `ffa0:0001` and `ffff:0001`, which are not used), so it is read with the Maya X feature exchange above (`00 00 02 02 00 83` out, `a1 00 02 02 00 83 <charging> <battery %>` back), on interface 2 only. The Thorn V2 cable wins while it answers and keeps the receiver's icon. A reply from another exchange is written to the diagnostics once per poll. Other `37B0` ids in the model table are not claimed, and the LAMZU Tachi (`37B0:000C`) keeps its own held reader. **Unverified** - a test build is out for [#725](https://github.com/HeyOkay/HaloBattery/issues/725).
+
 ### LAMZU Atlantis V2
 
 **Connection:** 2.4 GHz receiver (3554:F50D, "LAMZU Pro 1K Receiver") or USB cable (3554:F50F)

@@ -4,6 +4,15 @@ All notable changes to Halo Battery are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- LAMZU 8K Dongle V2 (`37B0:002E`, used by the Thorn V2 and Maya M) and the Thorn V2
+  cable (`37B0:0040`), read with the Maya X feature exchange (#725). Ids from LAMZU's
+  own driver. The receiver is shared by two mice, so it is shown as "LAMZU 8K Dongle
+  V2". Unverified on hardware.
+
 ## [2.0.0] - 2026-12-12
 
 ### Changed

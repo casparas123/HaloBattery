@@ -5,12 +5,23 @@ using HaloBattery.Core.Transport;
 
 namespace HaloBattery.Core.Providers.Vendors;
 
-// Immutable providers/plantronics.py; Sapd/HeadsetControl plantronics_bt600.hpp.
+// Immutable providers/plantronics.py; Sapd/HeadsetControl plantronics_bt600.hpp,
+// plantronics_bt700.hpp and protocols/poly_protocol.hpp (9debdaaa26).
 // Exact Windows attach06/01, HELLO dongle/headset, batteryGET0A/1A. No settings.
+// #722: the Poly BT700 (02e6) speaks the same protocol, but its OUTPUT report 0x07
+// is 504 bytes (frames are zero-padded to it) and it takes no 06 01 nudge: report
+// 0x06 belongs to another collection there, and writing it here fails on Windows.
 public sealed class PlantronicsProvider : IDeviceProvider
 {
     public const ushort VendorId = 0x047f;
-    public static IReadOnlyDictionary<ushort, string> Pids { get; } = new Dictionary<ushort, string> { [0x02ee] = "Plantronics headset", [0x02f7] = "Plantronics headset" };
+    public const ushort Bt700Pid = 0x02e6;
+    public static IReadOnlyDictionary<ushort, string> Pids { get; } = new Dictionary<ushort, string> { [0x02ee] = "Plantronics headset", [0x02f7] = "Plantronics headset", [Bt700Pid] = "Poly headset" };
+    /// <summary>Non-matching reports (catalogue fragments, events) skipped before a reply is given up.
+    /// HeadsetControl counted 17 on a BT700 while Poly's own software also talked to the dongle,
+    /// so the old bound of 16 gave up just before the answer whenever Poly Lens was running.</summary>
+    public const int MaxSkippedReports = 64;
+    public static int OutputLength(int productId) => productId == Bt700Pid ? 504 : 64;
+    public static bool SendsNudge(int productId) => productId != Bt700Pid;
     private readonly IHidTransport transport;
     private readonly bool nativeWriteErrorsAsNegative;
     private readonly SemaphoreSlim gate = new(1, 1);
@@ -19,8 +30,8 @@ public sealed class PlantronicsProvider : IDeviceProvider
     public IReadOnlyList<string> Diagnostics => diagnostics.ToArray();
     public PlantronicsProvider(IHidTransport transport, IClock? clock = null, bool? nativeWriteErrorsAsNegative = null)
     { this.transport = transport; this.nativeWriteErrorsAsNegative = nativeWriteErrorsAsNegative ?? transport is HidApiNative; }
-    public static byte[] Frame(int op, int grp, int item, int addr = 0x20)
-    { var r = new byte[64]; new byte[] { 7, 1, 1, 0x10, op == 2 ? (byte)6 : (byte)7, checked((byte)addr), 0, 0, checked((byte)op), checked((byte)grp), checked((byte)item) }.CopyTo(r, 0); return r; }
+    public static byte[] Frame(int op, int grp, int item, int addr = 0x20, int length = 64)
+    { var r = new byte[length]; new byte[] { 7, 1, 1, 0x10, op == 2 ? (byte)6 : (byte)7, checked((byte)addr), 0, 0, checked((byte)op), checked((byte)grp), checked((byte)item) }.CopyTo(r, 0); return r; }
     public static bool IsReplyFor(ReadOnlySpan<byte> r, int grp, int item, int addr) => r.Length > 10 && r[0] == 7 && r[1] == 1 && r[2] == 1 && r[3] == 0x10 && r[5] == addr && r[9] == grp && r[10] == item;
     // TODO(v2-behavior): Python matching 11-13-byte battery prefixes can raise
     // IndexError (count/charging); the native byte boundary refuses these
@@ -46,25 +57,27 @@ public sealed class PlantronicsProvider : IDeviceProvider
     { token.ThrowIfCancellationRequested(); try { dev.Write(request); } catch (IOException) when (nativeWriteErrorsAsNegative) { } token.ThrowIfCancellationRequested(); }
     private byte[]? Await(IHidDevice dev, int? op, int grp, int item, int addr, CancellationToken token)
     {
-        for (int i = 0; i < 16; i++) { token.ThrowIfCancellationRequested(); var r = dev.Read(64, 1000); token.ThrowIfCancellationRequested(); if (r.Length == 0) return null; if (IsReplyFor(r, grp, item, addr) && (op is null || r[8] == op)) return r; } return null;
+        for (int i = 0; i < MaxSkippedReports; i++) { token.ThrowIfCancellationRequested(); var r = dev.Read(64, 1000); token.ThrowIfCancellationRequested(); if (r.Length == 0) return null; if (IsReplyFor(r, grp, item, addr) && (op is null || r[8] == op)) return r; } return null;
     }
     public Task<byte[]?> AwaitAsync(IHidDevice dev, int? op, int grp, int item, int addr, CancellationToken cancellationToken = default) => Guarded(() => Await(dev, op, grp, item, addr, cancellationToken), cancellationToken);
-    public Task<(int Level, bool Charging)?> QueryAsync(byte[] path, CancellationToken cancellationToken = default) => Guarded(() => Query(path, cancellationToken), cancellationToken);
-    private (int Level, bool Charging)? Query(byte[] path, CancellationToken token)
+    public Task<(int Level, bool Charging)?> QueryAsync(byte[] path, CancellationToken cancellationToken = default) => QueryAsync(path, 0x02f7, cancellationToken);
+    public Task<(int Level, bool Charging)?> QueryAsync(byte[] path, int productId, CancellationToken cancellationToken = default) => Guarded(() => Query(path, productId, cancellationToken), cancellationToken);
+    private (int Level, bool Charging)? Query(byte[] path, int productId, CancellationToken token)
     {
+        int length = OutputLength(productId);
         IHidDevice? dev = null;
         try
         {
             try { token.ThrowIfCancellationRequested(); dev = transport.OpenPath(path); token.ThrowIfCancellationRequested(); } catch (Exception e) when (e is IOException or ArgumentException or Win32Exception) { diagnostics.Add("  open: " + e.Message); return null; }
-            try { Write(dev, [6, 1], token); } catch (Exception e) when (IsIo(e)) { diagnostics.Add("  nudge: " + e.Message); }
+            if (SendsNudge(productId)) { try { Write(dev, [6, 1], token); } catch (Exception e) when (IsIo(e)) { diagnostics.Add("  nudge: " + e.Message); } }
             foreach (var (addr, reply, label) in new[] { (0, 0, "dongle"), (0x20, 2, "headset") })
             {
-                Write(dev, Frame(1, 1, 2, addr), token);
+                Write(dev, Frame(1, 1, 2, addr, length), token);
                 if (Await(dev, 8, 1, 2, reply, token) is null)
                 { diagnostics.Add($"  hello {label}: no answer"); if (addr == 0x20) { diagnostics.Add("  (the headset is not linked: off, out of range or not paired with the adapter)"); return null; } }
                 else diagnostics.Add($"  hello {label}: ok");
             }
-            Write(dev, Frame(2, 0xa, 0x1a), token); var r = Await(dev, 3, 0xa, 0x1a, 2, token);
+            Write(dev, Frame(2, 0xa, 0x1a, length: length), token); var r = Await(dev, 3, 0xa, 0x1a, 2, token);
             if (r is null) { diagnostics.Add("  no battery reply"); return null; }
             var got = ParseBattery(r); if (got is not { } reading || r.Length < 16) { diagnostics.Add("  battery reply out of shape: " + string.Join(" ", r.Take(16).Select(b => b.ToString("x2")))); return null; }
             diagnostics.Add($"  battery: {r[11]}/{Math.Max(1, r[12] - 1)} -> {reading.Level}%{(reading.Charging ? " (charging)" : "")}, {(r[14] << 8) | r[15]} min left"); return reading;
@@ -83,7 +96,7 @@ public sealed class PlantronicsProvider : IDeviceProvider
             var mine = infos.Where(d => d.ProductId == pid).ToArray(); if (mine.Length == 0) continue; var vendor = mine.Where(d => d.UsagePage == 0xffa2 && d.Usage == 3).ToArray(); diagnostics.Add($"[Plantronics] pid={pid:x4} '{name}'");
             if (vendor.Length == 0) { diagnostics.Add("  no ffa2:0003 collection"); continue; }
             foreach (var d in vendor.OrderBy(d => d.InterfaceNumber).ThenBy(d => PathOrderKey(d.Path), StringComparer.Ordinal))
-            { diagnostics.Add($"  iface={d.InterfaceNumber} usage={d.UsagePage:x4}:{d.Usage:x4}"); var got = Query(d.Path, token); token.ThrowIfCancellationRequested(); if (got is not { } reading) continue; result.Add(new($"plantronics:{pid:x4}", name, reading.Level, reading.Charging, true, Name, Kind: "headset")); break; }
+            { diagnostics.Add($"  iface={d.InterfaceNumber} usage={d.UsagePage:x4}:{d.Usage:x4}"); var got = Query(d.Path, pid, token); token.ThrowIfCancellationRequested(); if (got is not { } reading) continue; result.Add(new($"plantronics:{pid:x4}", name, reading.Level, reading.Charging, true, Name, Kind: "headset")); break; }
         }
         return result;
     }

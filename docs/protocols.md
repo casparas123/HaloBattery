@@ -249,6 +249,12 @@ does not enable it. Confirmed PRO X 2 (`046D:0AF7`) remains enabled.
 
 The adapter is a Bluetooth relay rather than a vendor dongle, and its settings live on the vendor collection `ffa2:0003` (interface 3), tunnelled in HID report `0x07`: `07 01 01 10 <len> <addr> 00 00 <op> <grp> <item> ...`, where `0x00` addresses the adapter and `0x20` the headset, and replies carry `0x00` or `0x02`. Nothing answers before the attach sequence - a two-byte output report `06 01`, a HELLO to the adapter, then a HELLO to the headset (`op 0x01`, group/item `01/02`, acked with `op 0x08`); it is idempotent, so it is replayed before every read, and the catalogue frames that follow each ack are skipped by the reply matcher. The battery is `GET 0A 1A`, answered by `op 0x03 0A 1A <level> <count> <charging> <minutes hi> <minutes lo> 01`; the percentage is Poly's own `level / (count - 1) * 100` (the count includes 0, so `0x0B` is ten steps), and the minutes are the remaining talk time, not the level. Only the battery is read - no setting is written. From HeadsetControl's `plantronics_bt600.hpp`. **Confirmed on hardware by @DindonOz** (#328): the level agreed with Poly's own app and the charging state was correct.
 
+### Poly Voyager Focus 2 (BT700 adapter)
+
+**Connection:** the headset's Bluetooth link through the Poly BT700 USB adapter (`047f:02E6`)
+
+The same exchange as the BT600 above, on the same `ffa2:0003` collection on interface 3, with two differences from HeadsetControl's `plantronics_bt700.hpp` (verified there on Windows 11 with a Voyager Focus 2): the adapter declares OUTPUT report `0x07` as 504 bytes, so every frame is zero-padded to that size, and the `06 01` report is not sent, because report `0x06` belongs to another collection (`ffa0`) on this adapter and writing it to `ffa2` fails on Windows. Replies are unchanged. Up to 64 unrelated reports are skipped before a reply is given up, for both adapters: HeadsetControl counted 17 before one reply while Poly's own software was also talking to the adapter. The adapter serves other Poly headsets too, so the icon is named "Poly headset". **Unverified in this app** - a test build is out for [#722](https://github.com/HeyOkay/HaloBattery/issues/722).
+
 ### Royal Kludge MG6 Pro
 
 **Connection:** 2.4 GHz receiver (`2E3C:00A6` / `00E6`) or USB cable (`2E3C:00A5` / `00E5`).

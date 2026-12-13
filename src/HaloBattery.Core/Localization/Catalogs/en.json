@@ -217,7 +217,7 @@
     "provider.nzxt": "NZXT mice",
     "provider.phone_link": "Phone Link",
     "provider.piao": "IPI PIAO mice",
-    "provider.plantronics": "Plantronics headsets (BT600 adapter)",
+    "provider.plantronics": "Plantronics/Poly headsets (BT600/BT700 adapter)",
     "provider.playstation": "PlayStation controllers",
     "provider.pressplay": "Press Play ICARUS V2",
     "provider.pslink": "PULSE Explore / PULSE Elite",

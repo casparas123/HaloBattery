@@ -4,6 +4,21 @@ All notable changes to Halo Battery are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Poly headsets on the BT700 USB adapter (`047f:02E6`), such as the Voyager Focus 2,
+  read with the same exchange as the Plantronics BT600 (#722). Frames are padded to
+  the adapter's 504-byte report and the BT600's `06 01` report is not sent, as in
+  HeadsetControl. Unverified on hardware.
+
+### Fixed
+
+- Plantronics and Poly adapters: a reply is now found after up to 64 unrelated
+  reports instead of 16, so the battery is still read while Poly's own software
+  is talking to the adapter (#722).
+
 ## [2.0.0] - 2026-12-12
 
 ### Changed

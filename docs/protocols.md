@@ -717,9 +717,9 @@ LAMZU's own web driver (`www.xvalleyinno.top/LAMZU`, `Config/env-models.json`) l
 
 ### LAMZU Orbital 8K Dongle (LM20 mice)
 
-**Connection:** 8K receiver (`37B0:0048`, "LAMZU Orbital 8K Dongle")
+**Connection:** 8K receiver (`37B0:0048`, "LAMZU Orbital 8K Dongle") or USB cable (`37B0:0044`, `0050`, `0052`, `0056`, `0058`, `005A`)
 
-The same model table lists `37B0:0048` as the 4K/8K receiver of every LM20 model: Maya X, Maya M, Maya, Orcus V2, LX11 and Inca V2 (LM20), with their own cable ids (`0044`, `0052`, `0050`, `0056`, `0058`, `005A`) that are not claimed. The reporter's receiver in [#766](https://github.com/HeyOkay/HaloBattery/issues/766) has the same layout as the 8K Dongle V2 (`ffff:0000` on interface 2, `ffa0:0001` and `ffff:0001` on interface 1), so it gets the same Maya X feature exchange on interface 2 only, under its own name and icon (`lamzu:37b00048`) because it can't tell which LM20 mouse is paired. **Unverified** - a test build is out for #766.
+The same model table lists `37B0:0048` as the 4K/8K receiver of every LM20 model: Maya X, Maya M, Maya, Orcus V2, LX11 and Inca V2 (LM20), with their own cable ids (Maya X `0044`, Maya M `0052`, Maya `0050`, Orcus V2 `0056`, LX11 `0058`, Inca V2 `005A`). The reporter's receiver in [#766](https://github.com/HeyOkay/HaloBattery/issues/766) has the same layout as the 8K Dongle V2 (`ffff:0000` on interface 2, `ffa0:0001` and `ffff:0001` on interface 1), so it gets the same Maya X feature exchange on interface 2 only, under its own name and icon (`lamzu:37b00048`) because it can't tell which LM20 mouse is paired. **Confirmed on hardware** on the receiver by the [#766](https://github.com/HeyOkay/HaloBattery/issues/766#issuecomment-7706052222) reporter with a Maya X V2: the level is close to LAMZU's driver. With the cable in, that mouse also enumerates as `37B0:0044` ("LAMZU Maya X V2", the same `ffff:0000` on interface 2) and the dongle stops answering, so a cable id is read with the same exchange, wins while it answers, and shares the dongle's icon, like the Thorn V2 cable; charging comes from the reply. The cables are **unverified**.
 
 ### LAMZU Atlantis V2
 

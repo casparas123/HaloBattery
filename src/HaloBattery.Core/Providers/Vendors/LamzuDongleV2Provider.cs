@@ -17,14 +17,25 @@ namespace HaloBattery.Core.Providers.Vendors;
 // #766: the same table lists 37B0:0048 as the 8K receiver of every LM20 model (Maya X,
 // Maya M, Maya, Orcus V2, LX11 and Inca V2 (LM20)); the reporter's "LAMZU Orbital 8K
 // Dongle" has the same ffff:0000-on-interface-2 layout and gets its own neutral icon.
+// The same table gives each LM20 model's USB-cable id (PIDWired): Maya X 0044 (the #766
+// reporter's "LAMZU Maya X V2", same ffff:0000-on-interface-2 layout), Maya 0050, Maya M 0052,
+// Orcus V2 0056, LX11 0058 and Inca V2 005A. A cable is read with the same exchange, wins
+// while it answers, and shares the Orbital dongle's icon, like the Thorn V2 cable above.
 public sealed class LamzuDongleV2Provider(IHidTransport transport, IClock? clock = null) : IDeviceProvider
 {
     public const ushort VendorId = 0x37b0, Dongle = 0x002e, ThornV2Cable = 0x0040, OrbitalDongle = 0x0048;
     public const string Key = "lamzu:37b0002e", OrbitalKey = "lamzu:37b00048";
-    public static IReadOnlyDictionary<ushort, string> Names { get; } = new Dictionary<ushort, string>
-    { [Dongle] = "LAMZU 8K Dongle V2", [ThornV2Cable] = "LAMZU Thorn V2 (wired)", [OrbitalDongle] = "LAMZU Orbital 8K Dongle" };
-    // The Thorn V2 cable shares the 8K Dongle V2's icon; the Orbital dongle's mice are other models.
-    public static string KeyFor(ushort pid) => pid == OrbitalDongle ? OrbitalKey : Key;
+    public static IReadOnlyDictionary<ushort, string> Lm20Cables { get; } = new Dictionary<ushort, string>
+    {
+        [0x0044] = "LAMZU Maya X V2 (wired)", [0x0050] = "LAMZU Maya (wired)", [0x0052] = "LAMZU Maya M (wired)",
+        [0x0056] = "LAMZU Orcus V2 (wired)", [0x0058] = "LAMZU LX11 (wired)", [0x005a] = "LAMZU Inca V2 (wired)",
+    };
+    public static IReadOnlyDictionary<ushort, string> Names { get; } = new Dictionary<ushort, string>(
+        new Dictionary<ushort, string> { [Dongle] = "LAMZU 8K Dongle V2", [ThornV2Cable] = "LAMZU Thorn V2 (wired)", [OrbitalDongle] = "LAMZU Orbital 8K Dongle" }
+            .Concat(Lm20Cables));
+    public static bool IsCable(ushort pid) => pid == ThornV2Cable || Lm20Cables.ContainsKey(pid);
+    // The Thorn V2 cable shares the 8K Dongle V2's icon; the LM20 cables share the Orbital dongle's.
+    public static string KeyFor(ushort pid) => pid == OrbitalDongle || Lm20Cables.ContainsKey(pid) ? OrbitalKey : Key;
     private readonly IClock clock = clock ?? new SystemClock();
     private readonly IHyperXSessionFactory sessions = AuroraHidBackend.Sessions(transport);
     private readonly SemaphoreSlim gate = new(1, 1);
@@ -72,7 +83,7 @@ public sealed class LamzuDongleV2Provider(IHidTransport transport, IClock? clock
         if (groups.Length == 0) return [];
         var result = new List<DeviceStatus>();
         // The cable wins while it answers, as for the Maya X; both share the receiver's icon.
-        foreach (var group in groups.OrderBy(g => g.Key != ThornV2Cable).ThenBy(g => g.Key))
+        foreach (var group in groups.OrderBy(g => !IsCable(g.Key)).ThenBy(g => g.Key))
         {
             string name = Names[group.Key], key = KeyFor(group.Key); if (result.Any(r => r.Key == key)) continue;
             diagnostics.Add($"[Lamzu 8K Dongle V2] pid=37b0:{group.Key:x4} '{(group.First().Product ?? "").Trim()}'");

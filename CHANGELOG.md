@@ -11,6 +11,9 @@ and the project follows [Semantic Versioning](https://semver.org/).
 - Corsair HS80 MAX v2 Wireless on its receiver (`1b1c:2a1a`, #783): the HS80 MAX
   battery read, on the receiver's interface 3. Confirmed on hardware (iCUE shows no
   percentage to compare against).
+- Corsair HS80 MAX v2 Wireless: also ask the headset's charge state (property `0x10`, as
+  OpenLinkHub does) after the level, so the icon shows charging and full. Unverified on
+  hardware; the Void v2, Virtuoso Max and first HS80 MAX keep the level-only read.
 - In Appearance, optionally show the battery level as digits below each
   taskbar widget icon. Labels are off by default.
 

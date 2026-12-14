@@ -14,25 +14,30 @@ namespace HaloBattery.Core.Providers.Vendors;
 // read with the Maya X / WLmouse feature exchange (LamzuProvider). Kept apart
 // from LamzuProvider so the Maya X's recorded 373E enumeration stays as it is.
 // The LAMZU Tachi (37B0:000C) stays with LamzuSwProvider and its hold.
+// #766: the same table lists 37B0:0048 as the 8K receiver of every LM20 model (Maya X,
+// Maya M, Maya, Orcus V2, LX11 and Inca V2 (LM20)); the reporter's "LAMZU Orbital 8K
+// Dongle" has the same ffff:0000-on-interface-2 layout and gets its own neutral icon.
 public sealed class LamzuDongleV2Provider(IHidTransport transport, IClock? clock = null) : IDeviceProvider
 {
-    public const ushort VendorId = 0x37b0, Dongle = 0x002e, ThornV2Cable = 0x0040;
-    public const string Key = "lamzu:37b0002e";
+    public const ushort VendorId = 0x37b0, Dongle = 0x002e, ThornV2Cable = 0x0040, OrbitalDongle = 0x0048;
+    public const string Key = "lamzu:37b0002e", OrbitalKey = "lamzu:37b00048";
     public static IReadOnlyDictionary<ushort, string> Names { get; } = new Dictionary<ushort, string>
-    { [Dongle] = "LAMZU 8K Dongle V2", [ThornV2Cable] = "LAMZU Thorn V2 (wired)" };
+    { [Dongle] = "LAMZU 8K Dongle V2", [ThornV2Cable] = "LAMZU Thorn V2 (wired)", [OrbitalDongle] = "LAMZU Orbital 8K Dongle" };
+    // The Thorn V2 cable shares the 8K Dongle V2's icon; the Orbital dongle's mice are other models.
+    public static string KeyFor(ushort pid) => pid == OrbitalDongle ? OrbitalKey : Key;
     private readonly IClock clock = clock ?? new SystemClock();
     private readonly IHyperXSessionFactory sessions = AuroraHidBackend.Sessions(transport);
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly List<string> diagnostics = [];
-    private (string Name, int Level, bool Charging, double When)? last;
+    private readonly Dictionary<string, (string Name, int Level, bool Charging, double When)> last = new(StringComparer.Ordinal);
     public string Name => "lamzu";
     public IReadOnlyList<string> Diagnostics => diagnostics.ToArray();
-    public (string Name, int Level, bool Charging, double When)? SnapshotState() => last;
+    public (string Name, int Level, bool Charging, double When)? SnapshotState(string key = Key) => last.TryGetValue(key, out var v) ? v : null;
     private async Task<T> Guarded<T>(Func<Task<T>> operation, CancellationToken token)
     {
-        await gate.WaitAsync(token).ConfigureAwait(false); var before = last;
+        await gate.WaitAsync(token).ConfigureAwait(false); var before = last.ToArray();
         try { token.ThrowIfCancellationRequested(); var result = await operation().ConfigureAwait(false); token.ThrowIfCancellationRequested(); return result; }
-        catch { last = before; throw; } finally { gate.Release(); }
+        catch { last.Clear(); foreach (var (k, v) in before) last[k] = v; throw; } finally { gate.Release(); }
     }
     private async Task<(int Level, bool Charging)?> Read(byte[] path, CancellationToken token)
     {
@@ -65,17 +70,21 @@ public sealed class LamzuDongleV2Provider(IHidTransport transport, IClock? clock
         try { infos = transport.Enumerate(VendorId); } catch (Exception e) when (e is not OperationCanceledException) { diagnostics.Add("enumerate: " + e.Message); return []; }
         token.ThrowIfCancellationRequested(); var groups = infos.Where(d => Names.ContainsKey(d.ProductId)).GroupBy(d => d.ProductId).ToArray();
         if (groups.Length == 0) return [];
+        var result = new List<DeviceStatus>();
         // The cable wins while it answers, as for the Maya X; both share the receiver's icon.
-        foreach (var group in groups.OrderBy(g => g.Key != ThornV2Cable))
+        foreach (var group in groups.OrderBy(g => g.Key != ThornV2Cable).ThenBy(g => g.Key))
         {
-            string name = Names[group.Key];
+            string name = Names[group.Key], key = KeyFor(group.Key); if (result.Any(r => r.Key == key)) continue;
             diagnostics.Add($"[Lamzu 8K Dongle V2] pid=37b0:{group.Key:x4} '{(group.First().Product ?? "").Trim()}'");
             var endpoint = LamzuProvider.VendorCollection(group.ToArray()); if (endpoint is null) { diagnostics.Add("  no interface 2 collection with usage page ffff: nothing sent"); continue; }
             if (await Read(endpoint.Path, token).ConfigureAwait(false) is not { } reading) continue;
-            token.ThrowIfCancellationRequested(); last = (name, reading.Level, reading.Charging, clock.UnixSeconds);
-            return [new(Key, name, reading.Level, reading.Charging, true, Name, Kind: "mouse")];
+            token.ThrowIfCancellationRequested(); last[key] = (name, reading.Level, reading.Charging, clock.UnixSeconds);
+            result.Add(new(key, name, reading.Level, reading.Charging, true, Name, Kind: "mouse"));
         }
         token.ThrowIfCancellationRequested();
-        return last is { } old && clock.UnixSeconds - old.When < 300 ? [new(Key, old.Name, old.Level, old.Charging, false, Name, Kind: "mouse", Asleep: true)] : [];
+        foreach (var key in groups.Select(g => KeyFor(g.Key)).Distinct())
+            if (result.All(r => r.Key != key) && last.TryGetValue(key, out var old) && clock.UnixSeconds - old.When < 300)
+                result.Add(new(key, old.Name, old.Level, old.Charging, false, Name, Kind: "mouse", Asleep: true));
+        return result;
     }
 }

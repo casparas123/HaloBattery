@@ -134,6 +134,7 @@ inferred. Charging is shown only when Windows reports it unambiguously.
 | [Keychron Ultra-Link 8K / M5 (other models)](protocols.md#keychron-ultra-link-8k-keychron-m5) | 8K receiver; USB cable for M5 | Reported | Likely |  |
 | [Kysona Uranus](protocols.md#ajazz-aj159-pro) | 2.4 GHz receiver | Not reported | Likely |  |
 | [LAMZU Atlantis V2](protocols.md#lamzu-atlantis-v2) | 2.4 GHz receiver; USB cable | Reported | Verified |  |
+| [LAMZU LM20 mice (Maya X, Maya M, Maya, Orcus V2, LX11, Inca V2)](protocols.md#lamzu-orbital-8k-dongle-lm20-mice) | 8K receiver | Reported | Unverified | The receiver is shown under its own name. |
 | [LAMZU Maya X](protocols.md#lamzu-maya-x) | 8K receiver; USB cable | Reported | Verified |  |
 | [LAMZU Thorn](protocols.md#lamzu-thorn) | 4K receiver; USB cable | Reported | Verified |  |
 | [LAMZU Thorn V2](protocols.md#lamzu-8k-dongle-v2-thorn-v2-maya-m) | 8K receiver; USB cable | Reported | Unverified | The receiver is shown under its own name. |

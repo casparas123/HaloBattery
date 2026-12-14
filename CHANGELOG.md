@@ -12,6 +12,9 @@ and the project follows [Semantic Versioning](https://semver.org/).
   cable (`37B0:0040`), read with the Maya X feature exchange (#725). Ids from LAMZU's
   own driver. The receiver is shared by two mice, so it is shown as "LAMZU 8K Dongle
   V2". Unverified on hardware.
+- LAMZU Orbital 8K Dongle (`37B0:0048`, #766), the receiver of the LM20 mice (Maya X,
+  Maya M, Maya, Orcus V2, LX11 and Inca V2), read with the same Maya X feature exchange
+  under its own icon. Unverified on hardware.
 - In Appearance, optionally show the battery level as digits below each
   taskbar widget icon. Labels are off by default.
 

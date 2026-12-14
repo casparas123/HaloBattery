@@ -48,6 +48,41 @@ public sealed class LamzuDongleV2Tests
         t.Clock.Milliseconds += 300000; Assert.Empty(await p.PollAsync()); t.Complete();
     }
 
+    // #766: the reporter's "LAMZU Orbital 8K Dongle" (37B0:0048, the LM20 receiver) lists the
+    // same collections; only interface 2's ffff:0000 is opened, under its own icon.
+    private static HidDeviceInfo[] Orbital() =>
+    [
+        Info(0x37b0, 0x0048, "o-if0", 0x0001, 0x02, 0, "LAMZU Orbital 8K Dongle"),
+        Info(0x37b0, 0x0048, "o-if1a", 0x000c, 0x01, 1, "LAMZU Orbital 8K Dongle"),
+        Info(0x37b0, 0x0048, "o-if1b", 0x0001, 0x80, 1, "LAMZU Orbital 8K Dongle"),
+        Info(0x37b0, 0x0048, "o-if1c", 0xffa0, 0x01, 1, "LAMZU Orbital 8K Dongle"),
+        Info(0x37b0, 0x0048, "o-if1d", 0xffff, 0x01, 1, "LAMZU Orbital 8K Dongle"),
+        Info(0x37b0, 0x0048, "o-if1e", 0x0001, 0x06, 1, "LAMZU Orbital 8K Dongle"),
+        Info(0x37b0, 0x0048, "o-if2", 0xffff, 0x00, 2, "LAMZU Orbital 8K Dongle"),
+    ];
+
+    [Fact]
+    public async Task OrbitalDongleIsReadOnItsInterfaceTwoCollectionUnderItsOwnIcon()
+    {
+        var o = Orbital(); var s = new List<HidReplayStep> { Enum(0x37b0, o) }; MayaQuery(s, o[6], AuroraReply(71, 1));
+        var t = new AuroraMouseTransport(s); var r = Assert.Single(await new LamzuDongleV2Provider(t, t.Clock).PollAsync());
+        Assert.Equal(("lamzu:37b00048", "LAMZU Orbital 8K Dongle", (int?)71, true, true, "mouse"), (r.Key, r.Name, r.Level, r.Charging, r.Online, r.Kind)); t.Complete();
+    }
+
+    [Fact]
+    public async Task BothReceiversGetTheirOwnIconAndAsleepHold()
+    {
+        var d = Dongle(); var o = Orbital(); HidDeviceInfo[] all = [.. d, .. o];
+        var s = new List<HidReplayStep> { Enum(0x37b0, all) }; MayaQuery(s, d[5], AuroraReply(60)); MayaQuery(s, o[6], AuroraReply(40));
+        s.Add(Enum(0x37b0, all)); MayaQuery(s, d[5], AuroraReply(59)); MayaQuery(s, o[6], null);
+        var t = new AuroraMouseTransport(s); var p = new LamzuDongleV2Provider(t, t.Clock);
+        Assert.Equal(["lamzu:37b0002e", "lamzu:37b00048"], (await p.PollAsync()).Select(r => r.Key));
+        var second = await p.PollAsync();
+        Assert.Equal((59, true, false), (second.Single(r => r.Key == "lamzu:37b0002e").Level ?? -1, second.Single(r => r.Key == "lamzu:37b0002e").Online, second.Single(r => r.Key == "lamzu:37b0002e").Asleep));
+        Assert.Equal((40, false, true), (second.Single(r => r.Key == "lamzu:37b00048").Level ?? -1, second.Single(r => r.Key == "lamzu:37b00048").Online, second.Single(r => r.Key == "lamzu:37b00048").Asleep));
+        t.Complete();
+    }
+
     [Fact]
     public async Task TachiAndOtherLamzuIdsAreNeverOpened()
     {

@@ -278,26 +278,37 @@ public sealed class BhBatch4Tests
         Assert.False(fake.Written);
     }
 
+    // #750: changed expectation. A headset that is off on a plugged-in adapter used to be reported
+    // as an offline PULSE Elite with no level, so its icon never went away. It is now reported as
+    // gone, and "Keep disconnected devices until restart" decides whether the tray keeps it.
     [Fact]
-    public async Task PsLinkEliteKeepsItsIdentityOnDisconnect()
+    public async Task PsLinkEliteSwitchedOffIsReportedAsGone()
     {
         var fake = new BhBatch456Hid([PsInfo()], features: [Reply(PsLinkProvider.LinkId, 0x01, 0x00, 0x09), Reply(PsLinkProvider.NameId, Ascii("PULSE Elite")), Reply(PsLinkProvider.LinkId, 0x00)]);
         var provider = new PsLinkProvider(fake);
         var online = Assert.Single(await provider.PollAsync());
-        var offline = Assert.Single(await provider.PollAsync());
         Assert.Empty(await provider.PollAsync());
-        Assert.Equal((PsLinkProvider.EliteKey, 60), (online.Key, online.Level!.Value));
-        Assert.Equal((PsLinkProvider.EliteKey, (int?)null, false, false), (offline.Key, offline.Level, offline.Online, offline.ChargingKnown));
-        Assert.Equal("PULSE Elite", offline.Name);
+        Assert.Equal((PsLinkProvider.EliteKey, 60, true), (online.Key, online.Level!.Value, online.Online));
+        Assert.Contains("  adapter present, headset disconnected", provider.Diagnostics);
+        Assert.False(fake.Written);
     }
 
     [Fact]
-    public async Task PsLinkEarbudsOffIsOffline()
+    public async Task PsLinkEliteComesBackAfterBeingSwitchedOff()
+    {
+        var fake = new BhBatch456Hid([PsInfo()], features: [Reply(PsLinkProvider.LinkId, 0x00), Reply(PsLinkProvider.LinkId, 0x01, 0x00, 0x0f), Reply(PsLinkProvider.NameId, Ascii("PULSE Elite"))]);
+        var provider = new PsLinkProvider(fake);
+        Assert.Empty(await provider.PollAsync());
+        var back = Assert.Single(await provider.PollAsync());
+        Assert.Equal((PsLinkProvider.EliteKey, "PULSE Elite", 100, true), (back.Key, back.Name, back.Level!.Value, back.Online));
+    }
+
+    // #750: changed expectation, as above: earbuds that are off give no status (was offline, no level).
+    [Fact]
+    public async Task PsLinkEarbudsOffAreReportedAsGone()
     {
         var fake = new BhBatch456Hid([PsInfo()], features: [Reply(PsLinkProvider.LinkId, 0x00)]);
-        var found = await new PsLinkProvider(fake).PollAsync();
-        Assert.Equal(((int?)null, false), (found[0].Level, found[0].Online));
-        Assert.Equal(("pslink:0ecc", "PULSE Explore"), (found[0].Key, found[0].Name));
+        Assert.Empty(await new PsLinkProvider(fake).PollAsync());
     }
 
     [Fact]

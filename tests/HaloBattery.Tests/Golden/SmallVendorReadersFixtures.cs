@@ -229,17 +229,19 @@ public static partial class SmallVendorReadersAdapters
                     Queue(Reply(PsLinkProvider.LinkId, [1, 0, 9]), Reply(PsLinkProvider.NameId, Encoding.ASCII.GetBytes("PULSE Elite")), Reply(PsLinkProvider.LinkId, [0]));
                     var provider = new PsLinkProvider(fake, fake);
                     var online = Assert.Single(await Run(provider));
-                    var offline = Assert.Single(await Run(provider));
+                    // Deliberate difference (#750): Python reported the switched-off Elite as an offline
+                    // status with no level, so its tray icon never went away while the adapter stayed
+                    // plugged in. C# reports it as gone; "Keep disconnected devices until restart" decides.
+                    Assert.Empty(await Run(provider));
                     Assert.Empty(await Run(provider));
                     Assert.Equal((PsLinkProvider.EliteKey, 60), (online.Key, online.Level));
-                    Assert.Equal((PsLinkProvider.EliteKey, null, false, false), (offline.Key, offline.Level, offline.Online, offline.ChargingKnown));
                     break;
                 }
                 case "test_earbuds_off_is_offline":
                 {
                     Queue(Reply(PsLinkProvider.LinkId, [0]));
-                    var found = Assert.Single(await Run(new PsLinkProvider(fake, fake)));
-                    Assert.Equal((null, false), (found.Level, found.Online));
+                    // Deliberate difference (#750): no status for earbuds that are off (Python: offline, no level).
+                    Assert.Empty(await Run(new PsLinkProvider(fake, fake)));
                     break;
                 }
                 default: throw new InvalidDataException(sourceTest);

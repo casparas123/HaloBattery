@@ -4,6 +4,18 @@ All notable changes to Halo Battery are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- PULSE Elite and PULSE Explore on the PlayStation Link adapter (#750): switching the headset
+  off no longer leaves an empty grey icon in the tray for as long as the adapter is plugged
+  in. The headset is now treated as disconnected, so "Keep disconnected devices until
+  restart" applies: off hides the icon until the headset reconnects, on keeps it greyed
+  with its last level. Deliberate difference from Python: the golden expectations for
+  `test_elite_keeps_its_identity_on_disconnect` and `test_earbuds_off_is_offline` now
+  expect no status.
+
 ## [2.1.0] - Unreleased
 
 ### Changed

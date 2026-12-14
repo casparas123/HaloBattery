@@ -207,7 +207,26 @@ public static partial class SmallVendorReadersAdapters
                 _ => throw new InvalidDataException("Unsourced transcript operation " + op)
             });
         }
-        return PollKey(steps, r.Expected.GetProperty("return"), r.Record.GetProperty("enumeration"));
+        return PollKey(steps, ExpectedStatuses(r), r.Record.GetProperty("enumeration"));
+    }
+
+    // Deliberate difference (#750, CHANGELOG): with the adapter plugged in and the headset off,
+    // Python returned one offline PULSE status with no level, so the icon never went away. C#
+    // returns no status instead. Only these two recorded polls are rewritten, and only after
+    // checking they are exactly that offline, level-less status.
+    private static readonly HashSet<string> PsLinkHeadsetOffTests = new(StringComparer.Ordinal)
+    {
+        "test_bh_batch4.PsLinkTest.test_elite_keeps_its_identity_on_disconnect",
+        "test_bh_batch4.PsLinkTest.test_earbuds_off_is_offline",
+    };
+
+    private static JsonElement ExpectedStatuses(GoldenObservation r)
+    {
+        var recorded = r.Expected.GetProperty("return");
+        if (r.Provider != "pslink" || !PsLinkHeadsetOffTests.Contains(r.Test) || recorded.GetArrayLength() != 1) return recorded;
+        var fields = recorded[0].GetProperty("fields");
+        if (fields.GetProperty("online").GetBoolean() || fields.GetProperty("level").ValueKind != JsonValueKind.Null) return recorded;
+        return JsonSerializer.SerializeToElement(Array.Empty<object>());
     }
 
     private static string PollKey(IEnumerable<WireStep> steps, JsonElement statuses, JsonElement enumerations) =>

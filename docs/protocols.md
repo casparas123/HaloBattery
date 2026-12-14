@@ -2677,6 +2677,13 @@ Halo publishes the lower earbud; both levels are in the diagnostics. Charging an
 the case level are not decoded. Source: BatteryHub
 `src/drivers/playstation_link.cpp`.
 
+When byte 1 of `82` is 0 (adapter plugged in, headset off) Halo reports no device
+rather than an offline one, for the Explore and the Elite
+([#750](https://github.com/HeyOkay/HaloBattery/issues/750)). The tray then treats the
+headset like a disconnected Bluetooth device: with "Keep disconnected devices until
+restart" off its icon goes away until the headset reconnects; with it on the icon stays
+greyed with its last level.
+
 ### PULSE Elite
 
 Uses the same adapter and HID collection as PULSE Explore. When feature report

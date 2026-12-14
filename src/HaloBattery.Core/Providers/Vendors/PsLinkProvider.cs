@@ -30,7 +30,6 @@ public sealed class PsLinkProvider : IDeviceProvider
     private readonly IGenericHidReportCaps? caps;
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly List<string> diagnostics = [];
-    private (string Key, string Name) lastModel = (Key, DeviceNameExplore);
 
     /// <param name="caps">Optional read-only report lengths; unknown is accepted as in Python.</param>
     public PsLinkProvider(IHidTransport transport, IGenericHidReportCaps? caps = null)
@@ -133,8 +132,11 @@ public sealed class PsLinkProvider : IDeviceProvider
         }
         if (link[1] == 0)
         {
+            // #750: a headset that is off is reported as gone, not as an offline device with no
+            // level, so "Keep disconnected devices until restart" decides: off hides the icon until
+            // the headset reconnects (like Bluetooth devices), on keeps it greyed with its last level.
             diagnostics.Add("  adapter present, headset disconnected");
-            return [new(lastModel.Key, lastModel.Name, null, false, false, "pslink", Kind: "headset", ChargingKnown: false)];
+            return [];
         }
         token.ThrowIfCancellationRequested();
         var nameReport = Get(dev, NameId);
@@ -143,7 +145,6 @@ public sealed class PsLinkProvider : IDeviceProvider
         diagnostics.Add($"  name: {PythonRepr(model)}");
         if (model == EliteName)
         {
-            lastModel = (EliteKey, EliteName);
             var level = ParseEliteLevel(rawLink);
             if (level is null) { diagnostics.Add("  no valid Elite battery level"); return []; }
             diagnostics.Add($"  estimated {level}% ({rawLink![3]}/15)");
@@ -153,7 +154,6 @@ public sealed class PsLinkProvider : IDeviceProvider
         {
             diagnostics.Add("  another PlayStation Link device; layout unknown"); return [];
         }
-        lastModel = (Key, DeviceNameExplore);
         token.ThrowIfCancellationRequested();
         var status = Get(dev, StatusId);
         if (status is null) return [];

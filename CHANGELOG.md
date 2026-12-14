@@ -4,6 +4,13 @@ All notable changes to Halo Battery are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- ATK V1 X2 on its 8K NANO dongle. Unverified on hardware in the C# app; the
+  same read worked in the reporter's run of the Python reader.
+
 ## [2.1.0] - Unreleased
 
 ### Changed

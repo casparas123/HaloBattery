@@ -83,6 +83,7 @@ inferred. Charging is shown only when Windows reports it unambiguously.
 | [ATK Fire X 8K](protocols.md#pulsar-x2-v2-mini-pulsar-x2-crazylight-mini-atk-vxe-r1-se-vxe-r1-pro-max) | 8K receiver | Reported | Unverified |  |
 | [ATK NK 8K NANO (A9 Pro Max 3.0 NK)](protocols.md#atk-zero-8k-nano-mercury-and-z87) | 8K receiver | Reported | Verified |  |
 | [ATK NK NANO Nearlink](protocols.md#atk-zero-8k-nano-mercury-and-z87) | 2.4 GHz receiver | Reported | Verified |  |
+| [ATK V1 X2](protocols.md#pulsar-x2-v2-mini-pulsar-x2-crazylight-mini-atk-vxe-r1-se-vxe-r1-pro-max) | 8K receiver | Reported | Unverified |  |
 | [ATK X1 Pro](protocols.md#pulsar-x2-v2-mini-pulsar-x2-crazylight-mini-atk-vxe-r1-se-vxe-r1-pro-max) | 1K receiver | Reported | Verified |  |
 | [ATK X1 Ultimate](protocols.md#atk-x1-ultimate) | 2.4 GHz receiver; USB cable | Reported | Verified |  |
 | [ATK Zero](protocols.md#atk-zero-8k-nano-mercury-and-z87) | 2.4 GHz or 8K receiver; USB cable | Reported | Unverified |  |

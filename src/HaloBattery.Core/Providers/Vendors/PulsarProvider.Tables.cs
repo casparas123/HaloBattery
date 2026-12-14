@@ -66,6 +66,9 @@ public sealed partial class PulsarProvider
             [0x1085] = "ATK VXE R1 SE+ (2.4 GHz)",
             [0x101a] = "ATK X1 Pro (2.4 GHz)",
             [0x101b] = "ATK Fire X 8K (2.4 GHz dongle)",
+            // #544: 'Wireless mouse 8k NANO dongle-L' of the ATK V1 X2; same ff02:0002 power query,
+            // read 80% / 4158 mV by the reporter's source run of the Python reader.
+            [0x11fe] = "ATK V1 X2 (8K dongle)",
             [0x1273] = "VXE R1 Pro Max (wired)",
             // #571: 8K Compx dongle, shared by the F1 V3 Ultimate+ and the A9 Air+. Its
             // firmware refuses the interrupt-OUT write, so it goes through SET_REPORT.

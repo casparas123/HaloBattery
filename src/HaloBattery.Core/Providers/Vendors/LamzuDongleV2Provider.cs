@@ -23,6 +23,10 @@ namespace HaloBattery.Core.Providers.Vendors;
 // one, and it is the only cable that did. That is evidence, not proof, of pairing. A cable that
 // was already plugged in while the dongle answered is another mouse and keeps its own icon when
 // the dongle later goes silent (#810 review); so does any cable once the dongle answers next to it.
+// #725: the same table lists 37B0:002E ("LAMZU 8K Dongle V2") as the 4K/8K receiver of both the
+// "MAYA M(54H20)" and the "THORN V2(54H20)", and 37B0:0040 as the Thorn V2's cable. They have the
+// same layout and are asked the same question, but each keeps its own icon: no pairing bytes are known,
+// and they take no part in the Orbital handoff above.
 public sealed class LamzuDongleV2Provider(IHidTransport transport, IClock? clock = null) : IDeviceProvider
 {
     public const ushort VendorId = 0x37b0, OrbitalDongle = 0x0048;
@@ -32,10 +36,16 @@ public sealed class LamzuDongleV2Provider(IHidTransport transport, IClock? clock
         [0x0044] = "LAMZU Maya X V2 (wired)", [0x0050] = "LAMZU Maya (wired)", [0x0052] = "LAMZU Maya M (wired)",
         [0x0056] = "LAMZU Orcus V2 (wired)", [0x0058] = "LAMZU LX11 (wired)", [0x005a] = "LAMZU Inca V2 (wired)",
     };
+    public const ushort DongleV2 = 0x002e, ThornV2Cable = 0x0040;
+    public static IReadOnlyDictionary<ushort, string> Standalone { get; } = new Dictionary<ushort, string>
+    {
+        [DongleV2] = "LAMZU 8K Dongle V2", [ThornV2Cable] = "LAMZU Thorn V2 (wired)",
+    };
     public static IReadOnlyDictionary<ushort, string> Names { get; } = new Dictionary<ushort, string>(
         new Dictionary<ushort, string> { [OrbitalDongle] = "LAMZU Orbital 8K Dongle" }
-            .Concat(Lm20Cables));
+            .Concat(Lm20Cables).Concat(Standalone));
     public static bool IsCable(ushort pid) => Lm20Cables.ContainsKey(pid);
+    public static bool IsStandalone(ushort pid) => Standalone.ContainsKey(pid);
     // Each id has its own icon; a cable moves onto the Orbital icon only on the handoff (Poll).
     public static string KeyFor(ushort pid) => $"lamzu:37b0{pid:x4}";
     private readonly IClock clock = clock ?? new SystemClock();
@@ -93,11 +103,18 @@ public sealed class LamzuDongleV2Provider(IHidTransport transport, IClock? clock
         if (groups.Length == 0) { polls = poll; dongle = null; cables = new(StringComparer.Ordinal); return []; }
         var result = new List<DeviceStatus>(); var answered = new List<(ushort Pid, string Path, int Level, bool Charging)>();
         var seen = new Dictionary<string, (long Seen, bool? Handoff)>(StringComparer.Ordinal); string? donglePath = null; bool dongleSilent = false, dongleAnswered = false;
+        var standalone = new List<(ushort Pid, int Level, bool Charging)>();
         // Every id is asked, the dongle too: a cable answering says nothing about the dongle's mouse.
         foreach (var group in groups.OrderBy(g => !IsCable(g.Key)).ThenBy(g => g.Key))
         {
-            diagnostics.Add($"[Lamzu Orbital] pid=37b0:{group.Key:x4} '{(group.First().Product ?? "").Trim()}'");
+            diagnostics.Add($"[{(IsStandalone(group.Key) ? "Lamzu 8K Dongle V2" : "Lamzu Orbital")}] pid=37b0:{group.Key:x4} '{(group.First().Product ?? "").Trim()}'");
             var endpoint = LamzuProvider.VendorCollection(group.ToArray()); if (endpoint is null) { diagnostics.Add("  no interface 2 collection with usage page ffff: nothing sent"); continue; }
+            if (IsStandalone(group.Key))
+            {
+                // #725: its own icon, outside the Orbital handoff bookkeeping.
+                if (await Read(endpoint.Path, token).ConfigureAwait(false) is { } own) standalone.Add((group.Key, own.Level, own.Charging));
+                token.ThrowIfCancellationRequested(); continue;
+            }
             string path = Convert.ToHexString(endpoint.Path);
             if (IsCable(group.Key)) seen[path] = cables.TryGetValue(path, out var known) ? known : (poll, null); else donglePath = path;
             var reading = await Read(endpoint.Path, token).ConfigureAwait(false); token.ThrowIfCancellationRequested();
@@ -130,6 +147,11 @@ public sealed class LamzuDongleV2Provider(IHidTransport transport, IClock? clock
             if (IsCable(pid)) { string left = key == OrbitalKey ? KeyFor(pid) : OrbitalKey; if (last.TryGetValue(left, out var gone) && gone.From == pid) last.Remove(left); }
             last[key] = (name, level, charging, clock.UnixSeconds, pid);
             result.Add(new(key, name, level, charging, true, Name, Kind: "mouse"));
+        }
+        foreach (var (pid, level, charging) in standalone)
+        {
+            last[KeyFor(pid)] = (Names[pid], level, charging, clock.UnixSeconds, pid);
+            result.Add(new(KeyFor(pid), Names[pid], level, charging, true, Name, Kind: "mouse"));
         }
         token.ThrowIfCancellationRequested();
         foreach (var key in groups.Select(g => KeyFor(g.Key)).Distinct())

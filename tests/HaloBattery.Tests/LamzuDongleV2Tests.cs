@@ -44,11 +44,78 @@ public sealed class LamzuDongleV2Tests
     [Fact]
     public async Task TachiAndOtherLamzuIdsAreNeverOpened()
     {
-        // The Tachi (37B0:000C) stays with its own held reader; other 37B0 ids in the model table,
-        // including the 8K Dongle V2 (002E) and the Thorn V2 cable (0040), aren't claimed here.
-        var t = new AuroraMouseTransport([Enum(0x37b0, Tachi(), Info(0x37b0, 0x0032, "thorn-v2-other-receiver"), Info(0x37b0, 0x002c, "maya-m-cable"),
-            Info(0x37b0, 0x002e, "dongle-v2", 0xffff, 0x00, 2, "LAMZU 8K Dongle V2 Dongle"), Info(0x37b0, 0x0040, "thorn-v2-cable", 0xffff, 0x00, 2, "LAMZU THORN V2"))]);
+        // The Tachi (37B0:000C) stays with its own held reader; other 37B0 ids in the model table
+        // aren't claimed here.
+        var t = new AuroraMouseTransport([Enum(0x37b0, Tachi(), Info(0x37b0, 0x0032, "thorn-v2-other-receiver"), Info(0x37b0, 0x002c, "maya-m-cable"))]);
         Assert.Empty(await new LamzuDongleV2Provider(t, t.Clock).PollAsync()); t.Complete();
+    }
+
+    // #725: the reporter's 8K Dongle V2 from the #725 diagnostics (Thorn V2): the same layout as the
+    // Orbital, ffff:0000 on interface 2, with ffa0:0001 and ffff:0001 on interface 1.
+    private static HidDeviceInfo[] DongleV2() =>
+    [
+        Info(0x37b0, 0x002e, "d-if1a", 0x0001, 0x06, 1, "LAMZU 8K Dongle V2 Dongle"),
+        Info(0x37b0, 0x002e, "d-if1b", 0x000c, 0x01, 1, "LAMZU 8K Dongle V2 Dongle"),
+        Info(0x37b0, 0x002e, "d-if1c", 0x0001, 0x80, 1, "LAMZU 8K Dongle V2 Dongle"),
+        Info(0x37b0, 0x002e, "d-if1d", 0xffa0, 0x01, 1, "LAMZU 8K Dongle V2 Dongle"),
+        Info(0x37b0, 0x002e, "d-if1e", 0xffff, 0x01, 1, "LAMZU 8K Dongle V2 Dongle"),
+        Info(0x37b0, 0x002e, "d-if2", 0xffff, 0x00, 2, "LAMZU 8K Dongle V2 Dongle"),
+    ];
+
+    [Fact]
+    public async Task DongleV2IsReadOnItsInterfaceTwoCollectionUnderItsOwnIcon()
+    {
+        var d = DongleV2(); var s = new List<HidReplayStep> { Enum(0x37b0, d) }; MayaQuery(s, d[5], AuroraReply(64));
+        var t = new AuroraMouseTransport(s); var p = new LamzuDongleV2Provider(t, t.Clock); var r = Assert.Single(await p.PollAsync());
+        Assert.Equal(("lamzu:37b0002e", "LAMZU 8K Dongle V2", (int?)64, false, true, "mouse"), (r.Key, r.Name, r.Level, r.Charging, r.Online, r.Kind));
+        Assert.Contains("[Lamzu 8K Dongle V2] pid=37b0:002e 'LAMZU 8K Dongle V2 Dongle'", p.Diagnostics); t.Complete();
+    }
+
+    [Fact]
+    public async Task SilentDongleV2SaysSoInDiagnosticsAndKeepsItsReadingAsleep()
+    {
+        var d = DongleV2(); var s = new List<HidReplayStep> { Enum(0x37b0, d) }; MayaQuery(s, d[5], AuroraReply(64)); s.Add(Enum(0x37b0, d)); MayaQuery(s, d[5], null);
+        var t = new AuroraMouseTransport(s); var p = new LamzuDongleV2Provider(t, t.Clock); await p.PollAsync();
+        var kept = Assert.Single(await p.PollAsync()); Assert.Equal(("lamzu:37b0002e", 64, false, true), (kept.Key, kept.Level ?? -1, kept.Online, kept.Asleep));
+        Assert.Contains("    no a1 reply to request 0x83 (mouse asleep or off)", p.Diagnostics); t.Complete();
+    }
+
+    [Fact]
+    public async Task ThornV2CableKeepsItsOwnIconNextToTheDongleV2()
+    {
+        // No pairing bytes are known, so the cable is never folded onto the receiver's icon.
+        var d = DongleV2(); var c = Cable(0x0040, "thorn", "LAMZU THORN V2");
+        var s = new List<HidReplayStep> { Enum(0x37b0, [.. d, .. c]) }; MayaQuery(s, d[5], null); MayaQuery(s, c[2], AuroraReply(90, 1));
+        var t = new AuroraMouseTransport(s); var r = Assert.Single(await new LamzuDongleV2Provider(t, t.Clock).PollAsync());
+        Assert.Equal(("lamzu:37b00040", "LAMZU Thorn V2 (wired)", (int?)90, true), (r.Key, r.Name, r.Level, r.Charging)); t.Complete();
+    }
+
+    [Fact]
+    public async Task DongleV2TakesNoPartInTheOrbitalHandoff()
+    {
+        // The Orbital went silent and an LM20 cable appeared: the handoff still folds that cable,
+        // and the 8K Dongle V2 answering next to them keeps its own icon and doesn't end the claim.
+        var o = Orbital(); var d = DongleV2(); var c = MayaXCable();
+        var s = new List<HidReplayStep> { Enum(0x37b0, [.. o, .. d]) }; MayaQuery(s, d[5], AuroraReply(64)); MayaQuery(s, o[6], AuroraReply(80));
+        s.Add(Enum(0x37b0, [.. o, .. d, .. c])); MayaQuery(s, c[4], AuroraReply(81, 1)); MayaQuery(s, d[5], AuroraReply(63)); MayaQuery(s, o[6], null);
+        var t = new AuroraMouseTransport(s); var p = new LamzuDongleV2Provider(t, t.Clock); await p.PollAsync();
+        var rows = (await p.PollAsync()).Select(Row).OrderBy(r => r.Key, StringComparer.Ordinal).ToArray();
+        Assert.Equal([("lamzu:37b0002e", "LAMZU 8K Dongle V2", 63, false, true, false), ("lamzu:37b00048", "LAMZU Maya X V2 (wired)", 81, true, true, false)], rows);
+        t.Complete();
+    }
+
+    [Fact]
+    public async Task ACableAppearingAsTheDongleV2GoesSilentIsNotTakenForAnOrbitalHandoff()
+    {
+        // The handoff is the Orbital's alone: an LM20 cable that shows up as the 8K Dongle V2 goes
+        // quiet keeps its own icon, and the dongle's reading stays on its own, asleep.
+        var d = DongleV2(); var c = MayaXCable();
+        var s = new List<HidReplayStep> { Enum(0x37b0, d) }; MayaQuery(s, d[5], AuroraReply(64));
+        s.Add(Enum(0x37b0, [.. d, .. c])); MayaQuery(s, c[4], AuroraReply(81, 1)); MayaQuery(s, d[5], null);
+        var t = new AuroraMouseTransport(s); var p = new LamzuDongleV2Provider(t, t.Clock); await p.PollAsync();
+        var rows = (await p.PollAsync()).Select(Row).OrderBy(r => r.Key, StringComparer.Ordinal).ToArray();
+        Assert.Equal([("lamzu:37b0002e", "LAMZU 8K Dongle V2", 64, false, false, true), ("lamzu:37b00044", "LAMZU Maya X V2 (wired)", 81, true, true, false)], rows);
+        t.Complete();
     }
 
     [Fact]

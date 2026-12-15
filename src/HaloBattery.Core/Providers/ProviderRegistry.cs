@@ -76,7 +76,8 @@ public static class ProviderRegistry
         Admit(new PsLinkProvider(sharedHid));
         Admit(new BarracudaProvider(sharedHid, clock));
         Admit(new BarracudaXProvider(sharedHid, clock));
-        Admit(new BarracudaXYsTechProvider(sharedHid, clock, hyperXSessions));
+        // #760 test build: listen-only log of what the YS-Tech receiver sends by itself.
+        Admit(new BarracudaXYsTechProvider(sharedHid, clock, hyperXSessions, listener: new BarracudaXListener(sharedHid)));
         Admit(new AudezeProvider(sharedHid, clock, NativeTurtleBeachSessionFactory.FromTransport(hid)));
         Admit(new RazerProvider(sharedHid, clock));
         Admit(new WLmouseProvider(sharedHid, clock));

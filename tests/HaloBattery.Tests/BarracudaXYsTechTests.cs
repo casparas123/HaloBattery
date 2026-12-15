@@ -337,4 +337,71 @@ public sealed class BarracudaXYsTechTests
         Assert.Empty(await provider.PollAsync());
         Assert.Empty(transport.Opened);
     }
+
+    // #760 test build: the listener only reads. It records what the receiver sends by itself (with
+    // repeats folded), and the provider prints it in Diagnostics next to the raw replies to its own
+    // two questions, which stay exactly the same four writes.
+    private static async Task<IReadOnlyList<string>> WaitForAsync(Func<IReadOnlyList<string>> lines, Func<IReadOnlyList<string>, bool> done)
+    {
+        for (int i = 0; i < 200; i++) { var now = lines(); if (done(now)) return now; await Task.Delay(20); }
+        return lines();
+    }
+
+    [Fact]
+    public async Task ListenerRecordsWhatTheReceiverSendsByItselfAndNeverWrites()
+    {
+        var (transport, receiver, _) = Setup();
+        var unsolicited = Report(AiFrame(0x0b, 0x2a, 1, 1, 1));
+        var vendor = transport.Device("vendor");
+        // Queued directly: the receiver sends these without being asked.
+        foreach (var r in new[] { unsolicited, unsolicited, Report(AiFrame(0x0b, 0x2a, 1, 1, 0)) }) vendor.Replies.Enqueue(r);
+        var consumer = transport.Device("consumer");
+        var listener = new BarracudaXListener(transport, () => new DateTime(2026, 12, 15, 14, 5, 9));
+        var provider = new BarracudaXYsTechProvider(transport, transport.Clock, receiver, listener: listener);
+        await provider.PollAsync();
+        Assert.Equal(2, listener.Listening);
+        string first = Convert.ToHexString(unsolicited), second = Convert.ToHexString(Report(AiFrame(0x0b, 0x2a, 1, 1, 0)));
+        var lines = await WaitForAsync(listener.Lines, l => l.Any(x => x.Contains(" x2 until ", StringComparison.Ordinal)) && l.Any(x => x.EndsWith(second, StringComparison.Ordinal))
+            && l.Any(x => x.Contains("000c:0001: listening", StringComparison.Ordinal)));
+        Assert.Contains($"  14:05:09 x2 until 14:05:09 054e ff00:0001: {first}", lines);
+        Assert.Contains($"  14:05:09 054e ff00:0001: {second}", lines);
+        Assert.Contains("  14:05:09 devices: Razer USB devices: 054e", lines);
+        Assert.Contains("  14:05:09 054e 000c:0001: listening", lines);
+
+        // The receiver leaves: listening stops and both handles are closed, never written to.
+        transport.Infos.Clear();
+        await provider.PollAsync();
+        Assert.Equal(0, listener.Listening);
+        for (int i = 0; i < 200 && !(vendor.Disposed && consumer.Disposed); i++) await Task.Delay(20);
+        Assert.True(vendor.Disposed && consumer.Disposed);
+        Assert.Empty(vendor.Writes); Assert.Empty(vendor.Features); Assert.Empty(consumer.Writes); Assert.Empty(consumer.Features);
+        Assert.Contains("  14:05:09 devices: Razer USB devices changed: none", listener.Lines());
+        Assert.Equal(["remote on", "get 21", "get 2a", "remote off"], receiver.Trace);
+    }
+
+    [Fact]
+    public async Task ProbeDiagnosticsShowTheRawRepliesAndOtherFramesOfHalosOwnRound()
+    {
+        var (transport, receiver, _) = Setup();
+        transport.Device("vendor"); transport.Device("consumer");
+        var other = AiFrame(0x0b, 0x77, 1, 1, 5);
+        receiver.Replies = w => w[7] == 0x08 && w[10] == 0x2a ? [Report(other), Report(AiFrame(0x08, 0x2a, 1, 1, 0))] : null;
+        var provider = new BarracudaXYsTechProvider(transport, transport.Clock, receiver, listener: new BarracudaXListener(transport));
+        var status = Assert.Single(await provider.PollAsync());
+        Assert.Equal((64, false, true), (status.Level, status.Charging, status.ChargingKnown));
+        Assert.Contains("  GET 21 reply: " + Convert.ToHexString(AiFrame(0x08, 0x21, 1, 1, 64)), provider.Diagnostics);
+        Assert.Contains("  GET 2a reply: " + Convert.ToHexString(AiFrame(0x08, 0x2a, 1, 1, 0)), provider.Diagnostics);
+        Assert.Contains("  other frame: " + Convert.ToHexString(other), provider.Diagnostics);
+        Assert.Contains("[Razer] Barracuda X (2022) listen-only log (#760 test build; nothing is sent for it):", provider.Diagnostics);
+        Assert.Equal(["remote on", "get 21", "get 2a", "remote off"], receiver.Trace);
+    }
+
+    [Fact]
+    public async Task WithoutAListenerNothingExtraIsOpenedOrLogged()
+    {
+        var (transport, _, provider) = Setup();
+        await provider.PollAsync();
+        Assert.Empty(transport.Opened);
+        Assert.DoesNotContain(provider.Diagnostics, line => line.Contains("reply:", StringComparison.Ordinal) || line.Contains("listen-only", StringComparison.Ordinal));
+    }
 }

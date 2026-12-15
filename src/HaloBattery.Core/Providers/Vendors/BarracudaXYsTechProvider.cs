@@ -49,13 +49,18 @@ public sealed class BarracudaXYsTechProvider : IDeviceProvider
     private readonly SemaphoreSlim pollGate = new(1, 1);
     private readonly List<string> diagnostics = [];
     private readonly GatedReceivers receivers = new();
+    private readonly BarracudaXListener? listener;
+    private const int MaxOtherFramesLogged = 12;
 
     /// <param name="sessions">Same-handle session with hid_get_input_report for the 'O' / 'F'
     /// status (IHidDevice has no control-input call); the registry passes its native factory.</param>
     /// <param name="caps">Report lengths from Windows; an unknown length is accepted.</param>
+    /// <param name="listener">Test build for #760: listens on the receiver's collections (never writes)
+    /// and prints what it saw in Diagnostics. Null = no listening.</param>
     public BarracudaXYsTechProvider(IHidTransport transport, IClock? clock = null, IHyperXSessionFactory? sessions = null,
-        IGenericHidReportCaps? caps = null, Func<double>? monotonicSeconds = null)
+        IGenericHidReportCaps? caps = null, Func<double>? monotonicSeconds = null, BarracudaXListener? listener = null)
     {
+        this.listener = listener;
         this.transport = transport ?? throw new ArgumentNullException(nameof(transport));
         this.clock = clock ?? new SystemClock();
         this.sessions = sessions ?? NativeHyperXSessionFactory.FromTransport(transport);
@@ -100,6 +105,29 @@ public sealed class BarracudaXYsTechProvider : IDeviceProvider
             IReadOnlyList<HidDeviceInfo> infos;
             try { infos = transport.Enumerate(VendorId); }
             catch (Exception error) when (error is not OperationCanceledException) { Log("enumerate: " + error.Message); return []; }
+            if (listener is not null)
+            {
+                listener.NoteDevices(infos);
+                // Every collection of the YS-Tech receivers (vendor and consumer), read only.
+                listener.Track(infos.Where(info => ProductIds.Contains(info.ProductId))
+                    .Select(info => ($"{info.ProductId:x4} {info.UsagePage:x4}:{info.Usage:x4}", info)));
+            }
+            try { return await PollTargetsAsync(infos, cancellationToken).ConfigureAwait(false); }
+            finally
+            {
+                if (listener is not null)
+                {
+                    Log("[Razer] Barracuda X (2022) listen-only log (#760 test build; nothing is sent for it):");
+                    foreach (var line in listener.Lines()) Log(line);
+                }
+            }
+        }
+        finally { pollGate.Release(); }
+    }
+
+    private async Task<IReadOnlyList<DeviceStatus>> PollTargetsAsync(IReadOnlyList<HidDeviceInfo> infos, CancellationToken cancellationToken)
+    {
+        {
             var targets = new List<(ushort Pid, HidDeviceInfo Info)>();
             foreach (ushort pid in ProductIds)
             {
@@ -122,14 +150,14 @@ public sealed class BarracudaXYsTechProvider : IDeviceProvider
                 bool ask = receivers.TryBegin(key, now, appRunning, gateLines, out var shown);
                 foreach (var line in gateLines) Log(line);
                 if (!ask) { if (shown is not null) output.Add(shown); continue; }
-                var reading = await QueryAsync(pid, info, cancellationToken).ConfigureAwait(false);
+                DeviceStatus? reading;
+                using (listener?.Querying()) reading = await QueryAsync(pid, info, cancellationToken).ConfigureAwait(false);
                 gateLines.Clear();
                 if (receivers.Complete(key, now, reading is not null, reading, gateLines) is { } status) output.Add(status);
                 foreach (var line in gateLines) Log(line);
             }
             return output;
         }
-        finally { pollGate.Release(); }
     }
 
     private void Log(string line) { lock (diagnostics) diagnostics.Add(line); }
@@ -175,6 +203,7 @@ public sealed class BarracudaXYsTechProvider : IDeviceProvider
         if (!await link.SendAsync(0x08, [3, command, 0, 0], token).ConfigureAwait(false)) return -1;
         var reply = link.Await(frame => frame.Length >= 13 && frame[2] == 0x08 && frame[10] == command && frame[11] == 0x01, ReplySeconds, token);
         if (reply is null) { Log($"  no reply to GET {command:x2}"); return -1; }
+        if (listener is not null) Log($"  GET {command:x2} reply: {Convert.ToHexString(reply)}");
         if (reply[12] < 1 || reply.Length < 14) { Log($"  empty reply to GET {command:x2}: {Hex(reply)}"); return -1; }
         return reply[13];
     }
@@ -197,6 +226,7 @@ public sealed class BarracudaXYsTechProvider : IDeviceProvider
     private sealed class Link(BarracudaXYsTechProvider owner, IHyperXSession session)
     {
         private readonly List<byte> stream = [];
+        private int otherFrames;
         public byte Sequence { get; private set; }
         public bool RemoteMayBeOn { get; private set; }
 
@@ -231,7 +261,11 @@ public sealed class BarracudaXYsTechProvider : IDeviceProvider
             double end = owner.monotonic() + seconds;
             for (int reads = 0; ; reads++)
             {
-                while (Take() is { } frame) if (match(frame)) return frame;
+                while (Take() is { } frame)
+                {
+                    if (match(frame)) return frame;
+                    if (owner.listener is not null && otherFrames++ < MaxOtherFramesLogged) owner.Log("  other frame: " + Convert.ToHexString(frame));
+                }
                 token.ThrowIfCancellationRequested();
                 int left = (int)Math.Ceiling((end - owner.monotonic()) * 1000);
                 if (left <= 0 || reads >= MaxReadsPerReply) return null;

@@ -640,6 +640,41 @@ The original reading was confirmed by the reporter. The online check follows
 the driver's polarity, which a real ROYUAN receiver reply with its keyboard in
 use also shows (`00 64 00 00 01 01 01` after the report id, #372); it sends no
 new hardware commands.
+
+### URX Core M1 (2.4 GHz)
+
+**Connection:** 2.4 GHz dongle (3151:5045, product string "2.4G Wireless Mouse"), interface 2,
+`FFFF:0002`, report id 0.
+
+Read by the MonsGeek reader above with the same `F7` status request (`00 f7` and zero padding,
+65 bytes, no checksum byte), but from the receiver's **mouse slot**. Source: URX HUB, URX's web
+driver (`hub.urx.co.in`), bundle chunk `0s25bu4t8dp9f.js` (SHA256
+`95dc0f414c5bf6bfdd6954c9f8f12c001333ca30b4a5bd7099ab6bfec7344acf`, fetched 2026-12-15). Its device
+table lists `vendorId 0x3151`, `productId 0x5045` as "Core M1", type mouse, protocol `rongyuan`,
+connection `2.4G`, on usage page `0xFFFF` usage `0x0002` (also its WebHID filter). While that
+mouse is open, the hub sends `buildReceiverGetStatus` every 2 s ("2.4G battery/status poll"); the
+packet is `f7` plus 63 zero bytes, which its WebAssembly builder (`/wasm/rt.wasm`,
+`_ry_build_receiver_get_status`) also produces. `parseReceiverStatus` reads the payload after the
+report id: byte 0 data ready, byte 1 keyboard level, **byte 2 mouse level**, byte 3 keyboard
+offline, **byte 4 mouse offline (`1`)**, byte 5 ready to send, byte 6 connected devices, byte 7
+USB mode. The hub shows the mouse level as a plain percentage and, when the mouse is offline,
+asks the user to wake it. Its 2.4 GHz status has **no charging field**, so Halo reports none.
+
+In Halo's buffer (report id at index 0) that is `r[3]` = level and `r[5]` = mouse offline. A
+level of 1-100 with `r[5] = 0` is a live reading. `r[5] = 1` (mouse asleep or off) keeps the
+last reading greyed as asleep for up to 300 s and otherwise shows nothing. A reply whose bytes
+2-6 are all zero, another `r[5]` value, or an online level of 0 or above 100 is not a status
+and is asked again (three attempts, as for the keyboards). The keyboard slot and the
+connected-devices byte are not used for this id.
+
+The same layout is read on this receiver by TheLastGamer18/CoreMonitor (MIT, `e6fbe7d3`,
+`src/hid_common.c` `HidCommon_QueryCoreM1Battery`: mouse level at payload byte 2, byte 4 = 1
+sleeping), a battery monitor written for the URX Core M1. Its guesses for charging (a level
+byte with bit 7 set, or a rising trend) are not in URX HUB and are not used. `3151:5045` is also
+on the Rongyuan receiver list of the ATTACK SHARK/GearHub web driver (via qu1ncky/BatteryTray,
+MIT, `src/providers/rongyuan.rs`, and BatteryHub's `src/drivers/rongyuan.cpp`, GPL-3.0,
+protocol reference only), so other mice may ship with this receiver: the icon uses the
+receiver's own product string. Unverified on hardware.
 ### ROYUAN 2.4 GHz keyboards (3151:4011)
 
 **Connection:** `3151:4011` receiver ("2.4G Wireless Keyboard"), interface 2, `FFFF:0002`.

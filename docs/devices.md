@@ -202,6 +202,7 @@ inferred. Charging is shown only when Windows reports it unambiguously.
 | [SteelSeries Rival 3 Wireless Gen 2](protocols.md#steelseries-rival-3-wireless) | 2.4 GHz receiver | Reported | Likely |  |
 | [Taidu TSG808](protocols.md#pulsar-x2-v2-mini-pulsar-x2-crazylight-mini-atk-vxe-r1-se-vxe-r1-pro-max) | 2.4 GHz receiver | Reported | Verified |  |
 | [Teevolution Terra Pro](protocols.md#pulsar-x2-v2-mini-pulsar-x2-crazylight-mini-atk-vxe-r1-se-vxe-r1-pro-max) | 1K or 2.4 GHz receiver | Reported | Partial | 1K receiver level confirmed. |
+| [URX Core M1](protocols.md#urx-core-m1-24-ghz) | 2.4 GHz receiver | Not reported | Unverified | Receiver only; the level is the mouse slot of the receiver status. |
 | [VAXEE E1 Wireless](protocols.md#vaxee-wireless-mice-3057) | 4K receiver | Reported | Verified |  |
 | [VAXEE wireless mice (other models)](protocols.md#vaxee-wireless-mice-3057) | 4K receiver; USB cable | Reported | Likely |  |
 | [VGN Dragonfly 4K](protocols.md#pulsar-x2-v2-mini-pulsar-x2-crazylight-mini-atk-vxe-r1-se-vxe-r1-pro-max) | 4K receiver; USB cable | Reported | Verified |  |

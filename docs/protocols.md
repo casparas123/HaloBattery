@@ -3856,6 +3856,14 @@ like FA09. BatteryHub does not mark FB40 tested for keyboards; Halo has not
 tested it. Source: BatteryHub `src/drivers/aula.cpp`, `src/drivers/kysona.cpp`
 (the FB40 layout notes).
 
+### Keyboards on the "Gaming KB" receiver 258A:0150
+
+**Connection:** SinoWealth's 2.4 GHz receiver `258A:0150` (manufacturer `SINOWEALTH`, product string `Gaming KB`), sold with the G-Lab Keyz Elite 300 WG ([#839](https://github.com/HeyOkay/HaloBattery/issues/839)), the BASIKE BA-KEY391 and Royal Kludge keyboards.
+
+Source: Battery Hub ([battery-hub/battery-hub](https://github.com/battery-hub/battery-hub), MIT) at `458c3bf34c5b38e98bbb321196757931c94c426a`, `src/main/hid/drivers/compx.js` and its issue #89 (facts only, no code taken): Royal Kludge's own RK Keyboard Software V4.6 lists this receiver and reads it with the 20-byte report-`0x13` battery frame, and owners' scans of `258A:0150` caught the receiver's `13 0A 01 00 04 02 01 .. 25` link message in that framing on `FF02:0002`. Neither Battery Hub nor Halo has a confirmed reading.
+
+Halo (`MchoseKbGamingKbProvider`) sends the same read-only frame as for the [MCHOSE keyboards](#mchose-g75-pro-or-aula-f99-pro): output report `13 4A 01 00 .. 5E` on the interface-1 `FF02:0002` collection, up to three times, and takes the reply `13 4A 01 00 02 <level> <flags> .. <sum>` (checksum of bytes 0-18 checked): level in byte 5, charging from the high nibble of byte 6 (0 not charging, 1 charging, anything else unknown). `258A` is SinoWealth's vendor id and other boards under it take firmware writes on their command channel, so the frame goes only to product id `0150`, only to that collection, only when Windows reports its 20-byte output report and only when the product string is `Gaming KB`. The icon is called "Wireless keyboard (258A:0150 receiver)", since several brands use the receiver. A silent receiver keeps its last level greyed for 30 minutes at the same HID path. Each reply's first 8 bytes go to Diagnostics under `[Gaming KB 258a:0150]`. **Unverified in this app.**
+
 ### MCHOSE A5 V2 Ultra, K7 Ultra and K7 V2 Ultra+ (BatteryHub ids)
 
 - **A5 V2 Ultra** (2.4 GHz receiver `3837:100C`) and **K7 Ultra** (receiver

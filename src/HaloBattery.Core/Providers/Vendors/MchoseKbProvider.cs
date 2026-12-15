@@ -58,7 +58,8 @@ public sealed class MchoseKbProvider(IHidTransport transport, IClock? clock = nu
     }
     public static bool? ParseCharging(int flags) => ((flags >> 4) & 15) switch { 0 => false, 1 => true, _ => null };
     private static bool IsIo(Exception error) => error is IOException or ArgumentException or Win32Exception;
-    public Task<(int Level, int Flags)?> ReadAsync(byte[] path, CancellationToken token = default) => Guarded(() => ReadCore(path, token), token);
+    /// <param name="trace">When given, every non-empty reply (first 8 bytes) and a final "no reply" line are added to it.</param>
+    public Task<(int Level, int Flags)?> ReadAsync(byte[] path, CancellationToken token = default, List<string>? trace = null) => Guarded(() => ReadCore(path, token, trace), token);
     public Task<IReadOnlyList<DeviceStatus>> PollAsync(CancellationToken cancellationToken = default) => Guarded(() => PollCore(cancellationToken), cancellationToken);
     private async Task<T> Guarded<T>(Func<T> operation, CancellationToken token)
     {
@@ -107,7 +108,7 @@ public sealed class MchoseKbProvider(IHidTransport transport, IClock? clock = nu
         }
         token.ThrowIfCancellationRequested(); return result;
     }
-    private (int Level, int Flags)? ReadCore(byte[] path, CancellationToken token)
+    private (int Level, int Flags)? ReadCore(byte[] path, CancellationToken token, List<string>? trace = null)
     {
         IHidDevice? device = null;
         try
@@ -130,9 +131,11 @@ public sealed class MchoseKbProvider(IHidTransport transport, IClock? clock = nu
                     try { reply = device.Read(20, 100); }
                     catch (Exception error) when (IsIo(error)) { break; }
                     token.ThrowIfCancellationRequested(); if (reply.Length == 0) continue;
+                    trace?.Add("  reply: " + VendorHid.Hex(reply, 8));
                     var parsed = ParseReply(reply); if (parsed is not null) return parsed;
                 }
             }
+            trace?.Add("  no 13 4A battery reply to 3 requests");
             return null;
         }
         catch (Exception error) when (IsIo(error)) { diagnostics.Add("    open/read: " + error.Message); return null; }

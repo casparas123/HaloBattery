@@ -191,7 +191,10 @@ internal sealed class TaskbarWidget : IDisposable
             dirty = true;
         }
         double now = Now;
-        if (WidgetTaskbar.Locate() is not { } bar)
+        var located = WidgetTaskbar.Locate(out bool revealed);
+        if (located is { } held && !WidgetTaskbar.Holds(revealed, window != controller, visible, location == held))
+            located = null;
+        if (located is not { } bar)
         {
             CancelPress();
             tooltip.Clear();
@@ -216,7 +219,8 @@ internal sealed class TaskbarWidget : IDisposable
             buttonsRight = null;
             nextMeasure = 0;
         }
-        MeasureButtons(bar, now);
+        // Explorer's buttons and backdrop are only read on a fully revealed bar.
+        if (revealed) MeasureButtons(bar, now);
         var layout = WidgetLayout.Measure(sizeDip, bar.Dpi, bar.Height);
         if (bar.Right < layout.Pitch)
         {
@@ -249,7 +253,7 @@ internal sealed class TaskbarWidget : IDisposable
             dirty = true;
             nextSample = 0;
         }
-        if (now >= nextSample)
+        if (revealed && now >= nextSample)
         {
             using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
                 @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
@@ -436,7 +440,13 @@ internal sealed class TaskbarWidget : IDisposable
                 icon, Math.Max(0, chargeFrame) / (double)IconRenderer.ChargingFrames);
         }
         var origin = new POINT(bar.Right - width, bar.Top);
-        if (window != controller) MapWindowPoints(0, bar.Shell, ref origin, 1);
+        // The child's place inside the taskbar is fixed; map from the bar's
+        // actual top, which differs from bar.Top while an auto-hide bar slides.
+        if (window != controller)
+        {
+            origin.Y = Bounds(bar.Shell).Top;
+            MapWindowPoints(0, bar.Shell, ref origin, 1);
+        }
         target.Present(window, origin.X, origin.Y, width);
         frames++;
     }

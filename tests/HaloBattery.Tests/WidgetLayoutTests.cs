@@ -481,6 +481,61 @@ public sealed class WidgetLayoutTests
         Assert.False(WidgetTaskbar.Covers(new(-1920, 0, 0, 1080), screen));
     }
 
+    // #826: with taskbar auto-hide on, a maximized window's frame is the whole
+    // monitor. It must not count as full screen, or the widget vanishes under
+    // every maximized app until the taskbar is clicked.
+    [Fact]
+    public void AMaximizedWindowOverAnAutoHideTaskbarIsNotFullScreen()
+    {
+        RECT screen = new(0, 0, 1920, 1080);
+        Assert.False(WidgetTaskbar.FullScreen(screen, screen, maximized: true));
+        Assert.True(WidgetTaskbar.FullScreen(screen, screen, maximized: false));
+        Assert.True(WidgetTaskbar.FullScreen(new(-8, -8, 1928, 1088), screen, maximized: false));
+        Assert.False(WidgetTaskbar.FullScreen(new(0, 0, 1920, 1032), screen, maximized: false));
+    }
+
+    // #826: a retracted or sliding auto-hide bar stands partly past the screen
+    // edge. It is still the taskbar, placed where it stands when revealed.
+    [Theory]
+    [InlineData(1032, 0)]   // revealed bottom bar
+    [InlineData(1060, 28)]  // sliding in
+    [InlineData(1078, 46)]  // retracted, 2 px activation strip
+    [InlineData(1080, 48)]  // just past the edge
+    [InlineData(0, 0)]      // revealed top bar
+    [InlineData(-46, -46)]  // retracted top bar
+    public void AnAutoHideBarIsLocatedWhereItStandsWhenRevealed(int top, int shift)
+    {
+        RECT screen = new(0, 0, 1920, 1080);
+        RECT bar = new(0, top, 1920, top + 48), notify = new(1700, top, 1920, top + 48);
+        Assert.Equal(shift, WidgetTaskbar.Shift(bar, notify, screen));
+    }
+
+    [Fact]
+    public void ABarFartherThanItsHeightFromTheScreenOrOffItIsNoTaskbar()
+    {
+        RECT screen = new(0, 0, 1920, 1080);
+        Assert.Null(WidgetTaskbar.Shift(new(0, 1081, 1920, 1129), new(1700, 1081, 1920, 1129), screen));
+        Assert.Null(WidgetTaskbar.Shift(new(0, -49, 1920, -1), new(1700, -49, 1920, -1), screen));
+        // Notification area outside the bar, or the screen.
+        Assert.Null(WidgetTaskbar.Shift(new(0, 1032, 1920, 1080), new(1700, 980, 1920, 1020), screen));
+        Assert.Null(WidgetTaskbar.Shift(new(0, 1032, 1920, 1080), new(1920, 1032, 2100, 1080), screen));
+        // Vertical, tiny and screen-tall bars.
+        Assert.Null(WidgetTaskbar.Shift(new(0, 0, 48, 1080), new(0, 900, 48, 1080), screen));
+        Assert.Null(WidgetTaskbar.Shift(new(0, 1070, 1920, 1080), new(1700, 1070, 1920, 1080), screen));
+    }
+
+    // #826: an already shown child widget rides along with a retracting and
+    // sliding bar; a first appearance and the top-level fallback wait for it.
+    [Fact]
+    public void OnlyAShownChildWidgetOnTheSameBarStaysWhileTheBarIsHidden()
+    {
+        Assert.True(WidgetTaskbar.Holds(revealed: true, child: false, shown: false, sameBar: false));
+        Assert.True(WidgetTaskbar.Holds(revealed: false, child: true, shown: true, sameBar: true));
+        Assert.False(WidgetTaskbar.Holds(revealed: false, child: false, shown: true, sameBar: true));
+        Assert.False(WidgetTaskbar.Holds(revealed: false, child: true, shown: false, sameBar: true));
+        Assert.False(WidgetTaskbar.Holds(revealed: false, child: true, shown: true, sameBar: false));
+    }
+
     [Fact]
     public void WidgetAssembliesStayIndependentOfTheSettingsRuntime()
     {

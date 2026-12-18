@@ -118,12 +118,28 @@ public sealed class Device866PerixxTests
     }
 
     [Fact]
-    public async Task AKnownReportLengthOtherThan64IsNeverOpened()
+    public async Task WindowsReportLengthsOf65WithTheReportIdByteAreAskedOnTheReceiver()
+    {
+        // #866 test build 1: Windows lists a 64-byte report on report id 0 as 65 bytes (HidP caps count the
+        // id byte). The definition asked for exactly 64, so the receiver was skipped without a Diagnostics line.
+        var clock = new ReceiverClock();
+        var hid = new ScriptedHidTransport(Entry(Vendor, Receiver, 0xFF05, 0x0001, 2)) { Clock = clock };
+        hid.ByPath[Vendor] = new ScriptedHidDevice(Reply(33));
+        var provider = Create(hid, clock, new FixedCaps(new HidReportLengths(65, 65, 0)));
+        Assert.Equal(33, Assert.Single(await provider.PollAsync()).Level);
+        Assert.Contains("[perixx] sent 000a89930000000000000000 (65 bytes)", provider.Diagnostics);
+    }
+
+    [Theory]
+    [InlineData(64, 64)]
+    [InlineData(33, 33)]
+    [InlineData(65, 33)]
+    public async Task AKnownReportLengthOtherThan65IsNeverOpened(int input, int output)
     {
         var clock = new ReceiverClock();
         var hid = new ScriptedHidTransport(Entry(Vendor, Receiver, 0xFF05, 0x0001, 2)) { Clock = clock };
         hid.ByPath[Vendor] = new ScriptedHidDevice(Reply(33));
-        Assert.Empty(await Create(hid, clock, new FixedCaps(new HidReportLengths(32, 32, 0))).PollAsync());
+        Assert.Empty(await Create(hid, clock, new FixedCaps(new HidReportLengths(input, output, 0))).PollAsync());
         Assert.Empty(hid.Opened);
     }
 

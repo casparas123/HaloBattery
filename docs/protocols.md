@@ -5580,7 +5580,8 @@ hardware-tested the battery reading on the cable.
 
 **Connection:** 2.4 GHz receiver `04F2:2219` (Chicony, product string `Perixx PB-735`: the
 receiver is shared with the PERIBOARD-735), vendor collection `FF05:0001` on interface 2 with
-64-byte input and output reports. Over Bluetooth the keyboard is `04F2:2217` ("PB-835") and
+64-byte input and output reports on report id 0 (Windows lists them as 65 bytes, counting the
+report id byte; the reader requires exactly that, or an unknown length). Over Bluetooth the keyboard is `04F2:2217` ("PB-835") and
 Windows reports its level, which Halo already shows; that id is never opened.
 
 Added for [#866](https://github.com/HeyOkay/HaloBattery/issues/866), whose Diagnostics list the
@@ -5599,7 +5600,10 @@ with that request; the Console itself only offers the USB cable (`04F2:2218`). T
 report layout (report id 0, `0A <command> <0A + command>`) and the fact that the same vendor
 commands reach the keyboard through the `2219` receiver are from Gamedirection/perixx-rgb-control
 @ `9ff300c1` (README, `src/protocol.rs`; no licence). **Unverified:** whether the receiver passes
-the battery read on is what the #866 test build checks; the cable is not read.
+the battery read on is what the #866 test build checks; the cable is not read. Test build 1 never
+asked: its definition required 64-byte report lengths where Windows lists 65, so the receiver was
+skipped without a Diagnostics line ([reporter's second report](https://github.com/HeyOkay/HaloBattery/issues/866#issuecomment-7854271233)
+has no `[perixx]` lines). Test build 2 accepts 65.
 
 ## Ported BatteryHub 2.4 GHz OEM headsets
 

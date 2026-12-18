@@ -864,6 +864,12 @@ src/providers/devices/compx_page.rs @0d0cb99 (MIT)`, facts only; untested there 
 - Shared receivers sold with several models: `0001` (8K), `0003` (1K), `002E` and `0036`, named
   "LAMZU mouse (... receiver)".
 
+**`002E` confirmed on hardware** ([#725](https://github.com/HeyOkay/HaloBattery/issues/725)): LAMZU's
+own web driver (`Config/env-models.json`) lists it as the 4K/8K receiver of both the Thorn V2 and the
+Maya M. A Thorn V2 owner's receiver ("LAMZU 8K Dongle V2 Dongle") answered
+`a1 00 02 02 00 83 00 1a`: 26 %, not charging. Charging and a comparison with LAMZU's driver are not
+checked yet.
+
 Each id has its own icon (`lamzu:37b0<pid>`) and its own five-minute asleep hold. None takes part
 in the Orbital handoff, and no cable joins a receiver's icon, because no handoff has been observed
 for them.

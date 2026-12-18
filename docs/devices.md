@@ -239,6 +239,7 @@ turned on) asks the connected earbuds for each earbud and the case.
 | [LAMZU Maya X V2](protocols.md#lamzu-maya-x-v2-batteryhub-114) | 2.4 GHz receiver | Reported | Unverified | Ported from BatteryHub; also the Maya X's other receiver |
 | [LAMZU mouse (shared receivers)](protocols.md#lamzu-aurora-mice-and-shared-receivers-batterytray) | 1K or 8K receiver | Reported | Unverified | Named after the paired mouse when the receiver reports it. |
 | [LAMZU Thorn](protocols.md#lamzu-thorn) | 4K receiver; USB cable | Reported | Verified |  |
+| [LAMZU Thorn V2 (8K Dongle V2)](protocols.md#lamzu-aurora-mice-and-shared-receivers-batterytray) | 8K receiver | Reported | Partial | Level confirmed; charging unconfirmed. The receiver is shared with the Maya M and shown as "LAMZU mouse (receiver)". |
 | [Lenovo Legion M410](protocols.md#lenovo-legion-m410) | 2.4 GHz receiver; USB cable | Reported | Verified |  |
 | [Logitech G PRO X3 SUPERSTRIKE](protocols.md#logitech-g-pro-x3-superstrike) | LIGHTSPEED receiver; USB cable | Reported | Verified |  |
 | [Logitech G502 LIGHTSPEED / G502 X PLUS](protocols.md#logitech-g502-lightspeed-g502-x-plus) | LIGHTSPEED receiver | Reported | Verified |  |

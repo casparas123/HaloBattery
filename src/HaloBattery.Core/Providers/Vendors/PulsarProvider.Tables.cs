@@ -48,6 +48,10 @@ public sealed partial class PulsarProvider
             [0xf54f] = "Redragon M916 Pro 4K (4K receiver)",
             [0xf55f] = "Redragon M916 Pro 4K (alternate 4K receiver)",
             [0xf54e] = "Redragon M916 Pro 4K (wired)",
+            // #857: a second cable id ("3-Mode Mouse") of the same mouse; its F54F receiver reads. The
+            // reporter's file shows the same FF02:0002 report-8 collection on interface 1. That is the
+            // observed layout, not a rule: redragon4k picks FF02:0002 by usage and output length only.
+            [0xf54d] = "Redragon M916 Pro 4K (wired)",
             [0xf55e] = "Redragon M991 (wired)",
             [0xfa09] = "Compx 2.4 GHz keyboard",
             [0xf520] = "Teevolution Terra Pro (1K receiver)",
@@ -71,6 +75,12 @@ public sealed partial class PulsarProvider
             // #744: "Compx" / "incott 2K receiver", with the CompX ff02:0002 collection on
             // interface 1 next to ff03-ff06, like the other 3554 receivers read here.
             [0xf53e] = "INCOTT mouse (2K receiver)",
+            // #819: "Compx" / "2.4G Wireless Receiver" from a GravaStar Mercury M1 Pro (also listed for
+            // that mouse, unconfirmed, by ferloom/Wireless-Device-Battery-Monitor src/drivers/compx.rs
+            // @ 48fbc822, GPL-3.0, cited only). The reporter's diagnostics list the CompX ff02:0002
+            // collection on interface 1 next to ff03-ff05, like the other 3554 receivers read here.
+            // The product string names no brand, so the icon keeps a neutral name.
+            [0xf548] = "Compx 2.4 GHz mouse",
             // #761: "Compx" / "2.4G Wireless Receiver" of an ARDOR GAMING Impact PRO, with the CompX
             // ff02:0002 collection on interface 1 next to ff03-ff05. The product string names no
             // brand, so the receiver may ship with other mice: a neutral name.
@@ -274,6 +284,11 @@ public sealed partial class PulsarProvider
     public static IReadOnlySet<(ushort Vid, ushort Pid)> SetReportPids { get; } = new HashSet<(ushort, ushort)> { (0x373b, 0x1278) };
     /// <summary>providers/pulsar.py SET_REPORT_FALLBACK_PIDS (#571): try the normal write first, then SET_REPORT.</summary>
     public static IReadOnlySet<(ushort Vid, ushort Pid)> SetReportFallbackPids { get; } = new HashSet<(ushort, ushort)> { (0x373b, 0x12a7), (0x373b, 0x129d), (0x373b, 0x12cc) };
+    /// <summary>#785: receivers that get extra 250 ms waits for the first frame of the power reply
+    /// when the usual 250 ms pass silently. A G-Wolves WARG on its 8K receiver stayed greyed for
+    /// minutes while in use, with no frame at all inside the first 250 ms; lavandiI/lamzu-battery
+    /// waits up to 500 ms for the same CompX reply. The Diagnostics line says how long it took.</summary>
+    public static IReadOnlyDictionary<(ushort Vid, ushort Pid), int> PatientPowerPids { get; } = new Dictionary<(ushort, ushort), int> { [(0x33e4, 0x3854)] = 5 };
     public const string CableText = "on cable, charging";
     // #575 (BatteryHub ports), #668 (5402 confirmed with an Xlite V4; neutral name).
     public static IReadOnlyDictionary<ushort, (string Name, bool Wired)> SonixPids { get; } = new Dictionary<ushort, (string, bool)>
@@ -328,6 +343,10 @@ public sealed partial class PulsarProvider
     /// <summary>Ids read only on their ff02:0002 control collection, with no fallback to another
     /// collection: the G-Wolves XVI 0 cables, which gwolves.json also binds to its 65-byte
     /// feature collection (OpenMouse mouse-protocol drivers/gwolves @fbb6b751).</summary>
+    /// <summary>Ids read only on the CompX ff02:0002 control collection of interface 1 whose output report is
+    /// 17 bytes (or of unknown length), never a fallback collection: the hardware evidence is for that control
+    /// alone (#859 review: 3554:F548, "2.4G Wireless Receiver", a generic name other variants may carry).</summary>
+    public static IReadOnlySet<(ushort Vid, ushort Pid)> Interface1ControlOnlyPids { get; } = new HashSet<(ushort, ushort)> { (0x3554, 0xf548) };
     public static IReadOnlySet<(ushort Vid, ushort Pid)> ControlOnlyPids { get; } = new HashSet<(ushort, ushort)>
     {
         (0x33e4, 0x5618), (0x33e4, 0x5619), (0x33e4, 0x5219), (0x33e4, 0x5418), (0x33e4, 0x5419), (0x33e4, 0x4718),

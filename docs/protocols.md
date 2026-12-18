@@ -5576,6 +5576,31 @@ Source: `src/drivers/dareu.cpp`. The cable takes the same feature `08 04` / inpu
 already reads, so the id joins its table under its own key. BatteryHub
 hardware-tested the battery reading on the cable.
 
+### Perixx PERIBOARD-835 II
+
+**Connection:** 2.4 GHz receiver `04F2:2219` (Chicony, product string `Perixx PB-735`: the
+receiver is shared with the PERIBOARD-735), vendor collection `FF05:0001` on interface 2 with
+64-byte input and output reports. Over Bluetooth the keyboard is `04F2:2217` ("PB-835") and
+Windows reports its level, which Halo already shows; that id is never opened.
+
+Added for [#866](https://github.com/HeyOkay/HaloBattery/issues/866), whose Diagnostics list the
+receiver's collections. The [declarative reader](../src/HaloBattery.Core/Providers/Definitions/perixx.json)
+sends Perixx Console's battery read: one 64-byte output report on report id 0, `0A 89 93` and
+zeros (byte 2 is byte 0 + byte 1). The reply is an input report starting `09 89`, with the level
+in byte 6; 1-100 % is shown, anything else is not a reading. The reply has no charging flag, so
+charging stays unknown. The collection is asked only when the product string contains `Perixx`,
+and nothing else is sent. A receiver that stops answering keeps the last level greyed as asleep
+for up to 5 minutes. The exchange writes the request, the first bytes of each reply and the
+outcome to Diagnostics (`[perixx]` lines).
+
+Sources (facts only): Perixx Console (`configure.perixx.com`, read 2026-12-18), whose
+PERIBOARD-835 II and PERIBOARD-735 entries match `04F2` with usage page `FF05` and read the battery
+with that request; the Console itself only offers the USB cable (`04F2:2218`). The PB-835's
+report layout (report id 0, `0A <command> <0A + command>`) and the fact that the same vendor
+commands reach the keyboard through the `2219` receiver are from Gamedirection/perixx-rgb-control
+@ `9ff300c1` (README, `src/protocol.rs`; no licence). **Unverified:** whether the receiver passes
+the battery read on is what the #866 test build checks; the cable is not read.
+
 ## Ported BatteryHub 2.4 GHz OEM headsets
 
 Clean-room ports of BatteryHub (krisgfx9/Wireless-Device-Battery-Monitor, GPL-3.0) at commit

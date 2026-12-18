@@ -15,6 +15,7 @@ public static class GenericHidDefinitions
         "zebronics",
         "pressplay",
         "lenovo_m410",
+        "perixx",
         "ninjutso_ten", "roccat_kone", "eweadn_x87", "fantech_raigor", "hyperx_dart", "eweadn_beiying", "thunderobot", "sinowealth", "fnatic", "motospeed",
         "pulsar_es"
     });
@@ -50,6 +51,7 @@ public static class GenericHidDefinitions
             ["zebronics"] = new(() => Load("zebronics")),
             ["pressplay"] = new(() => Load("pressplay")),
             ["lenovo_m410"] = new(() => Load("lenovo_m410")),
+            ["perixx"] = new(() => Load("perixx")),
             ["ninjutso_ten"] = new(() => Load("ninjutso_ten")),
             ["roccat_kone"] = new(() => Load("roccat_kone")),
             ["eweadn_x87"] = new(() => Load("eweadn_x87")),

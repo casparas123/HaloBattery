@@ -9,7 +9,8 @@ namespace HaloBattery.Core.Providers.Vendors;
 /// (<see cref="MchoseKbProvider"/>: 13 4A 01 .. 5E, 20-byte reply, level byte 5, charging high nibble of
 /// byte 6) on their FF02:0002 collection: 258A:024F and 258A:027F (VGN V98 Pro V3), 258A:027B (VGN V87 V2),
 /// 391D:2A01 (VGN N75 V2), 391D:2A02 (VGN V108) and 258A:01BB (the receiver of the iLovBee B75, which other
-/// brands' keyboards come with too). Ids, names and the exact 20-byte gate from qu1ncky/BatteryTray
+/// brands' keyboards come with too) and 258A:0150 (SinoWealth's "Gaming KB" receiver of RedThunder, Royal Kludge
+/// and BASIKE keyboards, #888, from Royal Kludge's software via BatteryHub). Ids, names and the exact 20-byte gate from qu1ncky/BatteryTray
 /// src/providers/aula_mchose.rs @0d0cb99 (MIT; facts only, own C#), whose sources are
 /// myfinder-device-battery's notes on VGN's receivers, cheshub's iLovBee B75 protocol notes and replies owners
 /// captured on 258A:024F (99 %, then the same with the cable in: flags 0x10) and on 258A:01BB (100 %). Untested
@@ -30,6 +31,10 @@ public sealed class MchoseKbVgnProvider : IDeviceProvider
         [(0x391d, 0x2a01)] = "VGN N75 V2",
         [(0x391d, 0x2a02)] = "VGN V108",
         [(0x258a, 0x01bb)] = "2.4 GHz keyboard (iLovBee receiver)",
+        // #888: SinoWealth's "Gaming KB" receiver, shipped with RedThunder K95, Royal Kludge and BASIKE BA-KEY391
+        // keyboards. RK Keyboard Software V4.6 lists it and reads it with this 13 4A 01 frame (per
+        // battery-hub/battery-hub src/main/hid/drivers/compx.js @b919f2fd, MIT; facts only). Not confirmed on hardware.
+        [(0x258a, 0x0150)] = "2.4 GHz keyboard (Gaming KB receiver)",
     };
     public static IReadOnlyList<ushort> Vendors { get; } = Receivers.Keys.Select(id => id.Vid).Distinct().Order().ToArray();
     public static string Key(ushort vid, ushort pid) => $"mchose_kb:{vid:x4}{pid:x4}";

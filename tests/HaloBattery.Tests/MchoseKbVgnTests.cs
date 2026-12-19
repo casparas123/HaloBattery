@@ -130,9 +130,42 @@ public sealed class MchoseKbVgnTests
     }
 
     [Fact]
-    public void ReceiverTableIsTheSixIdsUnderTwoVendors()
+    public async Task GamingKbReceiverOfTheRedThunderK95IsAskedOnlyOnItsTwentyByteCollection()
     {
-        Assert.Equal(6, MchoseKbVgnProvider.Receivers.Count);
+        // #888's layout: 258A:0150 "Gaming KB " with vendor pages ff00, ff01 and ff02 on interface 1; only
+        // ff02:0002 gets the 13 4A 01 query. No capture from this receiver yet, so the reply is the 258A:024F one.
+        var clock = new BhFakeClock(); var by = new BhScriptHid(clock, [V98]);
+        HidDeviceInfo[] layout =
+        [
+            Info(0x258a, 0x0150, "kbd", 0x0001, 0x0006, 0, "Gaming KB "),
+            Info(0x258a, 0x0150, "ff00", 0xff00, 0x0001, 1, "Gaming KB "),
+            Info(0x258a, 0x0150, "ff01", 0xff01, 0x0001, 1, "Gaming KB "),
+            Info(0x258a, 0x0150, "ff02-1", 0xff02, 0x0001, 1, "Gaming KB "),
+            Info(0x258a, 0x0150, "by", 0xff02, 0x0002, 1, "Gaming KB "),
+        ];
+        var hid = new BhPathTransport(layout, new Dictionary<string, IHidDevice> { ["by"] = by });
+        var s = Assert.Single(await Provider(hid, clock).PollAsync());
+        Assert.Equal(("mchose_kb:258a0150", "2.4 GHz keyboard (Gaming KB receiver)", (int?)99, "keyboard"), (s.Key, s.Name, s.Level, s.Kind));
+        Assert.Equal([MchoseKbProvider.Request()], by.Sent); Assert.Equal(["by"], hid.Opened);
+    }
+
+    [Theory]
+    [InlineData(17)]
+    [InlineData(64)]
+    public async Task GamingKbReceiverWithOtherReportLengthsGetsNothing(int length)
+    {
+        var clock = new BhFakeClock(); var by = new BhScriptHid(clock, [V98]);
+        var hid = new BhPathTransport(Layout(0x258a, 0x0150), new Dictionary<string, IHidDevice> { ["by"] = by });
+        var provider = Provider(hid, clock, length);
+        Assert.Empty(await provider.PollAsync());
+        Assert.Empty(by.Sent); Assert.Empty(hid.Opened);
+        Assert.Contains(provider.Diagnostics, line => line.Contains("258a:0150 ff02:0002 reports", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ReceiverTableIsTheSevenIdsUnderTwoVendors()
+    {
+        Assert.Equal(7, MchoseKbVgnProvider.Receivers.Count);
         Assert.Equal([(ushort)0x258a, (ushort)0x391d], MchoseKbVgnProvider.Vendors);
         Assert.Equal("mchose_kb:258a01bb", MchoseKbVgnProvider.Key(0x258a, 0x01bb));
     }

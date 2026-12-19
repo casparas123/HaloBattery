@@ -5077,7 +5077,9 @@ Halo has not tested it.
 **Connection:** VGN V98 Pro V3 `258A:024F` / `258A:027F`, VGN V87 V2
 `258A:027B`, VGN N75 V2 `391D:2A01`, VGN V108 `391D:2A02`, and `258A:01BB`, the
 receiver of the iLovBee B75 that other brands' keyboards use too (shown as
-"2.4 GHz keyboard (iLovBee receiver)").
+"2.4 GHz keyboard (iLovBee receiver)"), and `258A:0150`, SinoWealth's "Gaming KB"
+receiver of the RedThunder K95, Royal Kludge and BASIKE BA-KEY391 keyboards (shown
+as "2.4 GHz keyboard (Gaming KB receiver)").
 
 The same read-only M HUB battery frame as the
 [MCHOSE BY receivers](#mchose-g75-pro-or-aula-f99-pro) (`13 4A 01 00 .. 5E`;
@@ -5097,6 +5099,15 @@ the same HID path. BatteryTray also names the keyboard on `258A:01BB` by a
 `13 05` model-code read and asks these receivers every 5 minutes only; neither
 is ported. Untested on hardware
 there and in Halo.
+
+`258A:0150` ([#888](https://github.com/HeyOkay/HaloBattery/issues/888)): Royal
+Kludge's RK Keyboard Software V4.6 lists this receiver and reads it with the same
+`13 4A 01` frame (level, then state), per battery-hub/battery-hub
+`src/main/hid/drivers/compx.js` @`b919f2fd` (MIT; facts only), which marks it not
+confirmed on hardware. The #888 RedThunder K95 dongle has the `FF02:0002`
+collection on interface 1 next to `FF00` and `FF01`; the same 20-byte gate applies.
+Many unrelated SinoWealth keyboards also report as "Gaming KB" under this id, so
+nothing is sent unless that collection has exactly 20-byte reports. Unverified.
 
 ## Additional enabled device protocols
 

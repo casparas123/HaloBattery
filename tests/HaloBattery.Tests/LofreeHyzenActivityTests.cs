@@ -62,6 +62,47 @@ public sealed class LofreeHyzenActivityTests
     }
 
     [Fact]
+    public async Task OneKeyBetweenPollsIsEnoughEvenOutsideTheTenSecondWindow()
+    {
+        // #884 test build 1: one key to wake the keyboard, then nothing; the poll after it found no typing in
+        // the last 10 s and the icon stayed "Not reported yet" for ~30 s. The gate's Wake now counts until asked.
+        var s = new List<HidReplayStep>();
+        Poll(s); LofreeRemainingEnums(s);                       // idle: not asked
+        Poll(s); Ask(s, 93); LofreeRemainingEnums(s);           // a key was pressed since: asked
+        Poll(s); LofreeRemainingEnums(s);                       // the wake was used up: not asked again
+        var activity = new MchoseFakeActivity { IsActive = false }; var (t, p) = Rig(s, activity);
+        Assert.Equal(1, activity.Subscribers);
+        Assert.Null(Assert.Single(await p.PollAsync()).Level);
+        activity.Signal();
+        var read = Assert.Single(await p.PollAsync());
+        Assert.Equal(((int?)93, true), (read.Level, read.Online));
+        var after = Assert.Single(await p.PollAsync());
+        Assert.Equal(((int?)93, false, true), (after.Level, after.Online, after.PollingPaused));
+        t.Complete();
+        p.Dispose();
+        Assert.Equal(0, activity.Subscribers);   // an injected gate is unsubscribed, not disposed
+        Assert.Equal(0, activity.Disposals);
+    }
+
+    [Fact]
+    public async Task AWakeDuringTheRetryWaitIsKeptForTheNextQuestion()
+    {
+        var s = new List<HidReplayStep>();
+        Poll(s); s.Add(Open(Vendor)); Transaction(s, 0xaa, 0); s.Add(Close()); LofreeRemainingEnums(s);   // woke, but no answer
+        Poll(s); LofreeRemainingEnums(s);                                                              // 10 s later: retry wait
+        Poll(s); Ask(s, 88); LofreeRemainingEnums(s);                                                  // 31 s: asked on the kept wake
+        var activity = new MchoseFakeActivity { IsActive = false }; var (t, p) = Rig(s, activity);
+        activity.Signal();
+        Assert.Null(Assert.Single(await p.PollAsync()).Level);
+        activity.Signal();
+        t.Clock.Milliseconds += 10_000;
+        Assert.Null(Assert.Single(await p.PollAsync()).Level);
+        t.Clock.Milliseconds += 21_000;
+        Assert.Equal(88, Assert.Single(await p.PollAsync()).Level);
+        t.Complete();
+    }
+
+    [Fact]
     public async Task AnUnansweredQuestionIsRetriedOnlyAfterThirtySeconds()
     {
         var s = new List<HidReplayStep>();

@@ -35,6 +35,10 @@ public sealed class LofreeProvider : IDeviceProvider, IDisposable
     private readonly Func<double> monotonic;
     private readonly Dictionary<string, (int Level, double When)> hyzenLast = new(StringComparer.Ordinal);
     private readonly Dictionary<string, double> hyzenTried = new(StringComparer.Ordinal);
+    // Set by the gate's Wake (the first keystroke after a reading's hold or a quiet spell), cleared when the
+    // dongle is asked: one key pressed between two polls is enough, it needn't fall in the ten-second window
+    // around the poll itself (#884: a single key to wake the keyboard otherwise left no level for ~30 s).
+    private int hyzenWoke;
     public const double HyzenFreshSeconds = 300, HyzenRetrySeconds = 30;
     public string Name => "lofree";
     public IReadOnlyList<string> Diagnostics => diagnostics.ToArray();
@@ -46,8 +50,16 @@ public sealed class LofreeProvider : IDeviceProvider, IDisposable
         // The app passes hyzenWaitsForTyping; a gate built here is ours to dispose, an injected one is the caller's.
         ownsActivity = hyzenActivity is null && hyzenWaitsForTyping;
         this.hyzenActivity = hyzenActivity ?? (hyzenWaitsForTyping ? new KeyboardActivityGate(monotonic) : null);
+        if (this.hyzenActivity is not null) this.hyzenActivity.Wake += OnHyzenWake;
     }
-    public void Dispose() { if (ownsActivity) hyzenActivity?.Dispose(); }
+    // Must not do I/O: the gate raises Wake from its Raw Input listener.
+    private void OnHyzenWake() => Volatile.Write(ref hyzenWoke, 1);
+    public void Dispose()
+    {
+        if (hyzenActivity is null) return;
+        hyzenActivity.Wake -= OnHyzenWake;
+        if (ownsActivity) hyzenActivity.Dispose();
+    }
     private (Dictionary<string, (int, double)> Last, Dictionary<string, double> Tried) HyzenState() => (new(hyzenLast, StringComparer.Ordinal), new(hyzenTried, StringComparer.Ordinal));
     private void RestoreHyzen((Dictionary<string, (int, double)> Last, Dictionary<string, double> Tried) state)
     {
@@ -250,14 +262,14 @@ public sealed class LofreeProvider : IDeviceProvider, IDisposable
         DeviceStatus Idle(bool paused) => new(key, name, held ? last.Level : null, false, false, Name, Kind: "keyboard", WakeOnInput: true, ChargingKnown: false, PollingPaused: paused);
         // Typing on any of the receiver's keyboard collections counts (Raw Input names them by the same path).
         activity.Configure(infos.Where(info => info.ProductId == d.ProductId).Select(info => info.Path)); token.ThrowIfCancellationRequested();
-        if (!activity.Start(token) || !activity.Active())
+        if (!activity.Start(token) || !(activity.Active() || Volatile.Read(ref hyzenWoke) == 1))
         {
             diagnostics.Add("  not asked: waiting for typing on the keyboard, so it can sleep in between"); return Idle(true);
         }
         double now = monotonic();
-        if (held && now - last.When is >= 0 and < HyzenFreshSeconds) { diagnostics.Add($"  asked {now - last.When:F0} s ago: next question after {HyzenFreshSeconds:F0} s"); return new(key, name, last.Level, false, true, Name, Kind: "keyboard", WakeOnInput: true); }
+        if (held && now - last.When is >= 0 and < HyzenFreshSeconds) { Volatile.Write(ref hyzenWoke, 0); diagnostics.Add($"  asked {now - last.When:F0} s ago: next question after {HyzenFreshSeconds:F0} s"); return new(key, name, last.Level, false, true, Name, Kind: "keyboard", WakeOnInput: true); }
         if (hyzenTried.TryGetValue(key, out double tried) && now - tried is >= 0 and < HyzenRetrySeconds) { diagnostics.Add("  the last question got no answer: retrying later"); return Idle(false); }
-        hyzenTried[key] = now;
+        hyzenTried[key] = now; Volatile.Write(ref hyzenWoke, 0);
         var level = Query(d.Path, token); token.ThrowIfCancellationRequested();
         if (level is not int value) return Idle(false);
         hyzenLast[key] = (value, monotonic()); hyzenTried.Remove(key); activity.Hold(HyzenFreshSeconds);
@@ -268,7 +280,7 @@ public sealed class LofreeProvider : IDeviceProvider, IDisposable
     private IReadOnlyList<DeviceStatus> Poll(CancellationToken token)
     {
         token.ThrowIfCancellationRequested(); diagnostics.Clear(); var infos = Enumerate(0x388d, token); var present = infos.Select(d => d.ProductId).ToHashSet(); var output = new List<DeviceStatus>();
-        if (hyzenActivity is not null && !infos.Any(d => Dongles.ContainsKey(d.ProductId))) { hyzenActivity.Close(); hyzenLast.Clear(); hyzenTried.Clear(); }
+        if (hyzenActivity is not null && !infos.Any(d => Dongles.ContainsKey(d.ProductId))) { hyzenActivity.Close(); hyzenLast.Clear(); hyzenTried.Clear(); Volatile.Write(ref hyzenWoke, 0); }
         foreach (var d in infos)
         {
             if (!Dongles.TryGetValue(d.ProductId, out string? fallback) || d.UsagePage != 0xff1c || d.Usage != 0x92) continue;

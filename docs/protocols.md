@@ -1933,9 +1933,9 @@ The transaction Lofree's own web driver (hyzen.lofree.tech) uses, on report 0x04
 (start, command, end, twice) counts as activity for the keyboard: a HYZEN67 set to sleep after
 1 minute never slept while Halo asked every 15 s, and slept as soon as the Lofree type was turned
 off. Halo now uses the same Raw Input activity gate as the ATK and MCHOSE K99 keyboards (key
-events' device names only, never key contents): the dongle is asked only within 10 s of typing on
-one of its collections, at most once every 5 minutes after a reading, and 30 s after a question
-that got no answer. In between, the last level is shown greyed ("polling paused"). Before the first
+events' device names only, never key contents): the dongle is asked at the first poll after a
+key is pressed on one of its collections (or while typing in the last 10 s), at most once every
+5 minutes after a reading, and 30 s after a question that got no answer. In between, the last level is shown greyed ("polling paused"). Before the first
 typing after Halo starts there is no level. The Flow Lite84 and the AULA V9 mice are not gated.
 
 ### Lofree Flow Lite84

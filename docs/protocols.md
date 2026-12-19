@@ -1929,6 +1929,15 @@ Keychron's vendor protocol on interface 4: `b3 06` (status), normally a 64-byte 
 
 The transaction Lofree's own web driver (hyzen.lofree.tech) uses, on report 0x04 of the vendor collection 0xFF1C:0x92: start (`00 00 01`), the command, end (`00 00 02`), each acknowledged in byte 2. Command `AA` asks if the keyboard is online, command `1A` returns the level in byte 7. As in the web driver, only the dongle is read, and not while the same keyboard is on its cable; no charging state. **Unverified** - no Lofree keyboard was on hand
 
+**Asked only while typing ([#884](https://github.com/HeyOkay/HaloBattery/issues/884)).** Each question
+(start, command, end, twice) counts as activity for the keyboard: a HYZEN67 set to sleep after
+1 minute never slept while Halo asked every 15 s, and slept as soon as the Lofree type was turned
+off. Halo now uses the same Raw Input activity gate as the ATK and MCHOSE K99 keyboards (key
+events' device names only, never key contents): the dongle is asked only within 10 s of typing on
+one of its collections, at most once every 5 minutes after a reading, and 30 s after a question
+that got no answer. In between, the last level is shown greyed ("polling paused"). Before the first
+typing after Halo starts there is no level. The Flow Lite84 and the AULA V9 mice are not gated.
+
 ### Lofree Flow Lite84
 
 **Target:** `05ac:024f` (Apple's id, copied by Compx) and `3554:fa0a` (Compx's own

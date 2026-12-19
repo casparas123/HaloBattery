@@ -11,7 +11,7 @@ namespace HaloBattery.Core.Providers.Vendors;
 // measured V9Max+327. Flow requires its own VID/PID/product/FF02:0002, never
 // Bluetooth Flow100, Apple/AULA sibling or an unsourced alternate collection.
 public sealed record LofreeSnapshot(bool LinkDown, IReadOnlyDictionary<string, int?> Caps);
-public sealed class LofreeProvider : IDeviceProvider
+public sealed class LofreeProvider : IDeviceProvider, IDisposable
 {
     public static IReadOnlyDictionary<ushort, string> Dongles { get; } = new Dictionary<ushort, string> { [0x0025] = "Lofree Hyzen" };
     public static IReadOnlyDictionary<ushort, ushort> WiredOf { get; } = new Dictionary<ushort, ushort> { [0x0025] = 0x0024 };
@@ -26,10 +26,34 @@ public sealed class LofreeProvider : IDeviceProvider
     private readonly List<string> diagnostics = [];
     private readonly Dictionary<string, int?> outputCaps = new(StringComparer.Ordinal);
     private bool linkDown;
+    // #884: every Hyzen query (start, command, end, twice) counts as activity for the keyboard, so a
+    // 15 s poll kept it from ever reaching its own sleep timer. With an activity gate (the registry
+    // passes one; tests and golden replays don't) the Hyzen is asked only within ten seconds of typing
+    // on it, at most once per HyzenFreshSeconds after a reading, and never while it sits idle.
+    private readonly IKeyboardActivityGate? hyzenActivity;
+    private readonly bool ownsActivity;
+    private readonly Func<double> monotonic;
+    private readonly Dictionary<string, (int Level, double When)> hyzenLast = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, double> hyzenTried = new(StringComparer.Ordinal);
+    public const double HyzenFreshSeconds = 300, HyzenRetrySeconds = 30;
     public string Name => "lofree";
     public IReadOnlyList<string> Diagnostics => diagnostics.ToArray();
-    public LofreeProvider(IHidTransport transport, IClock? clock = null, IGenericHidReportCaps? caps = null, bool? nativeWriteErrorsAsNegative = null)
-    { this.transport = transport; this.clock = clock ?? new SystemClock(); this.caps = caps ?? new GenericWindowsReportCaps(); this.nativeWriteErrorsAsNegative = nativeWriteErrorsAsNegative ?? transport is HidApiNative; }
+    public LofreeProvider(IHidTransport transport, IClock? clock = null, IGenericHidReportCaps? caps = null, bool? nativeWriteErrorsAsNegative = null,
+        IKeyboardActivityGate? hyzenActivity = null, Func<double>? monotonicSeconds = null, bool hyzenWaitsForTyping = false)
+    {
+        this.transport = transport; this.clock = clock ?? new SystemClock(); this.caps = caps ?? new GenericWindowsReportCaps(); this.nativeWriteErrorsAsNegative = nativeWriteErrorsAsNegative ?? transport is HidApiNative;
+        monotonic = Shared.ProviderMonotonic.Resolve(monotonicSeconds, this.clock);
+        // The app passes hyzenWaitsForTyping; a gate built here is ours to dispose, an injected one is the caller's.
+        ownsActivity = hyzenActivity is null && hyzenWaitsForTyping;
+        this.hyzenActivity = hyzenActivity ?? (hyzenWaitsForTyping ? new KeyboardActivityGate(monotonic) : null);
+    }
+    public void Dispose() { if (ownsActivity) hyzenActivity?.Dispose(); }
+    private (Dictionary<string, (int, double)> Last, Dictionary<string, double> Tried) HyzenState() => (new(hyzenLast, StringComparer.Ordinal), new(hyzenTried, StringComparer.Ordinal));
+    private void RestoreHyzen((Dictionary<string, (int, double)> Last, Dictionary<string, double> Tried) state)
+    {
+        hyzenLast.Clear(); foreach (var item in state.Last) hyzenLast[item.Key] = item.Value;
+        hyzenTried.Clear(); foreach (var item in state.Tried) hyzenTried[item.Key] = item.Value;
+    }
     public LofreeSnapshot SnapshotState() => new(linkDown, new Dictionary<string, int?>(outputCaps, StringComparer.Ordinal));
     private void Restore(LofreeSnapshot before) { linkDown = before.LinkDown; outputCaps.Clear(); foreach (var item in before.Caps) outputCaps[item.Key] = item.Value; }
     public static byte[] Frame(int b2) { var r = new byte[32]; r[0] = 4; r[3] = checked((byte)b2); return r; }
@@ -41,9 +65,9 @@ public sealed class LofreeProvider : IDeviceProvider
     private static string Strip(string s) { int first = 0, end = s.Length; static bool Space(char c) => char.IsWhiteSpace(c) || c is >= '\u001c' and <= '\u001f'; while (first < end && Space(s[first])) first++; while (end > first && Space(s[end - 1])) end--; return s[first..end]; }
     private async Task<T> Guarded<T>(Func<T> operation, CancellationToken token)
     {
-        await gate.WaitAsync(token).ConfigureAwait(false); var before = SnapshotState();
+        await gate.WaitAsync(token).ConfigureAwait(false); var before = SnapshotState(); var hyzen = HyzenState();
         try { token.ThrowIfCancellationRequested(); var result = operation(); token.ThrowIfCancellationRequested(); return result; }
-        catch { Restore(before); throw; } finally { gate.Release(); }
+        catch { Restore(before); RestoreHyzen(hyzen); throw; } finally { gate.Release(); }
     }
     private T GuardedSync<T>(Func<T> operation, CancellationToken token)
     {
@@ -220,16 +244,38 @@ public sealed class LofreeProvider : IDeviceProvider
         diagnostics.Add($"  -> {reading.Level}%" + (reading.Charging ? ", charging" : "") + (linkDown ? ", link reported down" : ""));
         output.Add(new("aula:mouse", name.Length != 0 ? name : AulaPids[0x22a0], reading.Level, reading.Charging, !linkDown, Name, Kind: "mouse"));
     }
+    private DeviceStatus GatedHyzen(IKeyboardActivityGate activity, HidDeviceInfo d, IReadOnlyList<HidDeviceInfo> infos, string name, CancellationToken token)
+    {
+        string key = $"lofree:{d.ProductId:x4}"; bool held = hyzenLast.TryGetValue(key, out var last);
+        DeviceStatus Idle(bool paused) => new(key, name, held ? last.Level : null, false, false, Name, Kind: "keyboard", WakeOnInput: true, ChargingKnown: false, PollingPaused: paused);
+        // Typing on any of the receiver's keyboard collections counts (Raw Input names them by the same path).
+        activity.Configure(infos.Where(info => info.ProductId == d.ProductId).Select(info => info.Path)); token.ThrowIfCancellationRequested();
+        if (!activity.Start(token) || !activity.Active())
+        {
+            diagnostics.Add("  not asked: waiting for typing on the keyboard, so it can sleep in between"); return Idle(true);
+        }
+        double now = monotonic();
+        if (held && now - last.When is >= 0 and < HyzenFreshSeconds) { diagnostics.Add($"  asked {now - last.When:F0} s ago: next question after {HyzenFreshSeconds:F0} s"); return new(key, name, last.Level, false, true, Name, Kind: "keyboard", WakeOnInput: true); }
+        if (hyzenTried.TryGetValue(key, out double tried) && now - tried is >= 0 and < HyzenRetrySeconds) { diagnostics.Add("  the last question got no answer: retrying later"); return Idle(false); }
+        hyzenTried[key] = now;
+        var level = Query(d.Path, token); token.ThrowIfCancellationRequested();
+        if (level is not int value) return Idle(false);
+        hyzenLast[key] = (value, monotonic()); hyzenTried.Remove(key); activity.Hold(HyzenFreshSeconds);
+        diagnostics.Add($"  -> {value}%");
+        return new(key, name, value, false, true, Name, Kind: "keyboard", WakeOnInput: true);
+    }
     public Task<IReadOnlyList<DeviceStatus>> PollAsync(CancellationToken cancellationToken = default) => Guarded(() => Poll(cancellationToken), cancellationToken);
     private IReadOnlyList<DeviceStatus> Poll(CancellationToken token)
     {
         token.ThrowIfCancellationRequested(); diagnostics.Clear(); var infos = Enumerate(0x388d, token); var present = infos.Select(d => d.ProductId).ToHashSet(); var output = new List<DeviceStatus>();
+        if (hyzenActivity is not null && !infos.Any(d => Dongles.ContainsKey(d.ProductId))) { hyzenActivity.Close(); hyzenLast.Clear(); hyzenTried.Clear(); }
         foreach (var d in infos)
         {
             if (!Dongles.TryGetValue(d.ProductId, out string? fallback) || d.UsagePage != 0xff1c || d.Usage != 0x92) continue;
             string product = Strip((d.Product ?? "").Split('@')[0]), name = product.Length != 0 ? "Lofree " + product : fallback;
             diagnostics.Add($"[Lofree] {name} pid={d.ProductId:x4}");
             if (WiredOf.TryGetValue(d.ProductId, out ushort wired) && present.Contains(wired)) { diagnostics.Add("  the keyboard is on its cable: the dongle is not read"); continue; }
+            if (hyzenActivity is { } activity) { output.Add(GatedHyzen(activity, d, infos, name, token)); continue; }
             var level = Query(d.Path, token); token.ThrowIfCancellationRequested(); if (level is null) continue;
             diagnostics.Add($"  -> {level}%");
             output.Add(new($"lofree:{d.ProductId:x4}", name, level, false, true, Name, Kind: "keyboard"));

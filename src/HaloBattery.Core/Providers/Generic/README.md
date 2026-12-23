@@ -1,6 +1,6 @@
 # Declarative HID protocols
 
-Only the explicitly named embedded resources in GenericHidDefinitions.Names (forty) are executable definitions. The loader uses ProtocolJsonContext source generation and validates the whole graph before a provider can enumerate or send. Definitions are repository-reviewed protocol data, not a user-configurable command language.
+Only the explicitly named embedded resources in GenericHidDefinitions.Names (forty-two) are executable definitions. The loader uses ProtocolJsonContext source generation and validates the whole graph before a provider can enumerate or send. Definitions are repository-reviewed protocol data, not a user-configurable command language.
 
 - Groups define stable keys, source names/kinds, PID bindings, ordering, successful-identity deduplication, collection gates and retention.
 - A group's requireSibling (page, usage, optional interface) admits a collection only while the same physical receiver (the composite USB device the transport's PhysicalParentOf names, with the same vendor id, product id and product string) also lists that other collection; it tells boards apart that share a receiver id and product string (#816). Both receivers must resolve and be equal: where the candidate's or its sibling's receiver is unknown, nothing is asked and Diagnostics says why. Only groups with requireSibling ask for receivers, once per path per poll.

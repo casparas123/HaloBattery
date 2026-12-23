@@ -77,7 +77,8 @@ public sealed class Device866PerixxTests
         Assert.Equal(new[] { Vendor }, hid.Opened);
         var write = Assert.Single(dev.Writes);
         Assert.Equal(new byte[] { 0x00, 0x0A, 0x89, 0x93 }, write[..4]);
-        Assert.Contains("[perixx] sent 000a89930000000000000000 (65 bytes)", provider.Diagnostics);
+        // Test build 3 adds the write's result to the sent line (was "... (65 bytes)" in build 2).
+        Assert.Contains("[perixx] sent 000a89930000000000000000 (65 bytes) -> 65", provider.Diagnostics);
         Assert.Contains("[perixx] reply 098900000000210000000000 (64 bytes)", provider.Diagnostics);
     }
 
@@ -127,7 +128,8 @@ public sealed class Device866PerixxTests
         hid.ByPath[Vendor] = new ScriptedHidDevice(Reply(33));
         var provider = Create(hid, clock, new FixedCaps(new HidReportLengths(65, 65, 0)));
         Assert.Equal(33, Assert.Single(await provider.PollAsync()).Level);
-        Assert.Contains("[perixx] sent 000a89930000000000000000 (65 bytes)", provider.Diagnostics);
+        // Test build 3 adds the write's result to the sent line (was "... (65 bytes)" in build 2).
+        Assert.Contains("[perixx] sent 000a89930000000000000000 (65 bytes) -> 65", provider.Diagnostics);
     }
 
     [Theory]

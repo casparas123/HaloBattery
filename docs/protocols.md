@@ -5805,6 +5805,11 @@ the battery read on is what the #866 test build checks; the cable is not read. T
 asked: its definition required 64-byte report lengths where Windows lists 65, so the receiver was
 skipped without a Diagnostics line ([reporter's second report](https://github.com/HeyOkay/HaloBattery/issues/866#issuecomment-7854271233)
 has no `[perixx]` lines). Test build 2 accepts 65.
+Test build 2 then sent the request twice, and no input report at all came back on `FF05:0001`
+within 2 x 500 ms (reporter's Diagnostics, 2026-12-22). Test build 3 logs each write's result
+(`-> 65`), listens 2 s per attempt, and during the same window also reads (never writes)
+interface 1's vendor collections `FF00:0001` and `FF01:0001` of the same receiver, tracing every
+report they send; a `09 89` reply on any of the three collections is used, naming where it came from.
 
 ## Ported BatteryHub 2.4 GHz OEM headsets
 

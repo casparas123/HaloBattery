@@ -56,7 +56,7 @@ public sealed class WindowsUpdateInstaller : IUpdateInstaller
             if(!context.AllowInstall)return new(false,"Automatic installation is unavailable for this launch.",InstalledBuild:false);
             if(!OperatingSystem.IsWindows())return new(false,"Installation requires Windows.",InstalledBuild:false);
             string app=Canonical(context.ApplicationDirectory),exe=Canonical(context.ExecutablePath);
-            if(!exe.Equals(Path.Combine(app,"HaloBattery.exe"),StringComparison.OrdinalIgnoreCase)||!File.Exists(exe)||!exe.Equals(Environment.ProcessPath,StringComparison.OrdinalIgnoreCase))return new(false,"Running from source or a non-application executable.",InstalledBuild:false);
+            if(!exe.Equals(Path.Combine(app,"HaloBattery.exe"),StringComparison.OrdinalIgnoreCase)||!File.Exists(exe)||!exe.Equals(runningExecutable(),StringComparison.OrdinalIgnoreCase))return new(false,"Running from source or a non-application executable.",InstalledBuild:false);
             if(Directory.Exists(Path.Combine(app,".git"))||File.Exists(Path.Combine(app,"halo_battery.pyw")))return new(false,"An updater cannot replace a source checkout.",InstalledBuild:false);
             UpdatePathSafety.RequireNoReparse(app);UpdatePathSafety.RequireNoReparse(exe);UpdatePathSafety.RequireNoReparse(context.StagingDirectory);
             if(File.Exists(Path.Combine(app,JournalName)))return new(false,"Previous update cleanup or recovery is pending.");
@@ -66,7 +66,10 @@ public sealed class WindowsUpdateInstaller : IUpdateInstaller
             using(var writable=new FileStream(probe,FileMode.CreateNew,FileAccess.Write,FileShare.None,1,FileOptions.DeleteOnClose)) { }
             return new(true,"");
         }
-        catch(Exception error) when(error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return new(false,error.Message); }
+        // #925: RequireNoReparse throws InvalidDataException (not an IOException). A Scoop install runs
+        // through the apps\<name>\current junction; this probe runs while the tray starts, so an escaped
+        // exception stopped every non-elevated start. Such a path only means "no automatic install".
+        catch(Exception error) when(error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return new(false,error.Message); }
     }
     public async Task<bool> PrepareAndLaunchAsync(UpdateInstallRequest request,CancellationToken cancellationToken)
     {

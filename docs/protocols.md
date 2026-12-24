@@ -471,6 +471,49 @@ statuses changed to online=False. Switching them back on restored online=True
 without restarting the application (mouse 55%, headset 50%). Hardware charging
 transitions and comparisons against vendor battery displays remain untested.
 
+### EPOS GSP 370
+
+**Connection:** the headset's USB dongle (`1395:009A`, product "GSP 370", manufacturer
+"Sennheiser"), through its CDC ACM serial port (interfaces 4 and 5), which Windows shows as a
+COM port. Unverified in Halo.
+
+The dongle has no battery read over HID: interfaces 0-2 are USB audio and interface 3 is a
+consumer-control collection (`000C:0001`, media keys only), which Halo never opens. The EPOS Gaming
+Suite does all of its settings traffic over the serial port (its service has
+`CNXPAdapter::GetCOMPort`), and so does Halo: it finds the COM port whose USB id is `1395:009A` from
+Windows' Ports-class device list (nothing is opened while listing) and opens only that port, at
+921600 baud, 8N1, no flow control, with DTR and RTS raised as a Linux tty open does.
+
+Framing: a command is `01 <opcode> FC <len> <params>`, a reply `04 0E <len> 01 <opcode> FC <status>
+<values>`, where `<len>` counts the bytes after the length byte (4 plus the value bytes). Per read
+Halo waits 500 ms after opening, discards the input, waits 100 ms, sends the battery query
+`01 9C FC 00` and reads for up to 1500 ms. A healthy reply is `04 0E 05 01 9C FC 00 57`: status
+`00`, level `0x57` = 87 %. Status `0C` means the headset is switched off or out of range, and the
+icon goes away (no greyed level); any other status, a value above 100, a wrong length or no complete
+reply within 1500 ms keeps the last level greyed for up to 300 s. The dongle also sends events of
+its own (`04 E9 00`, `04 E8 00`, fields unknown); Halo scans the input for the battery reply's
+header (`04 0E <len> 01 9C FC`), skips everything else, and parses a reply only once all of its
+bytes have arrived. No charging flag is known, so charging is shown as unknown. Diagnostics lines
+start with `[EPOS GSP 370]` and give the COM port, the bytes sent, up to 32 received bytes and the
+outcome.
+
+This is the only frame Halo sends. The sources also document sidetone commands (`A0`, `A1`, `A2`);
+they are never sent, and neither is any other opcode, since unknown opcodes could reach the
+firmware-update path.
+
+The serial port is exclusive on Windows: while Halo has it open the Gaming Suite can't, and while
+the suite holds it Halo's open fails with "access denied" (Diagnostics: `port busy`). Halo
+therefore opens it at most once a minute, for about two seconds, and shows the cached reading in
+between; closing the Gaming Suite is still the reliable way.
+
+Sources (facts only, no code): [kaffeewolf/HeadsetControl, branch add-gsp370-support](https://github.com/kaffeewolf/HeadsetControl/blob/e9231bf2677382b1254aa082240e2c6a015ae101/lib/devices/sennheiser_gsp370.hpp)
+(`lib/devices/sennheiser_gsp370.hpp`, GPL-3.0; command bytes captured from the EPOS Gaming Suite,
+tested on Linux), [NasirA1991/gsp370-tray](https://github.com/NasirA1991/gsp370-tray/blob/eaf6ae491db5fa5d6300b75996695a714afc5fe5/docs/protocol.md)
+(`docs/protocol.md`, MIT; the project of the #913 reporter, whose hardware check returned
+battery 84) and [hiyufan/eposctl](https://github.com/hiyufan/eposctl/tree/783d8166f49ed9f198f6c5efeef90415b5576ec6)
+(MIT; same framing and commands, model marked untested there). EPOS's `DeviceInfoConfig.txt` also
+lists `1395:00AB` as a GSP 370; that id has no owner to test it and is not read.
+
 ### Actions ATS28xx dongles
 
 Deliberately not read. 2.4 GHz dongles built on Actions' ATS28xx wireless-audio chip expose the

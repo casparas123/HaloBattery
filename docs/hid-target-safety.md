@@ -93,3 +93,10 @@ interface-1 `FF02:0002` collection only. It answered on the owner's G75 Pro
 output report on that collection; the AULA F75 / LEOBOG Hi75C Pro receivers share
 the id but take the 17-byte Compx frame there, so they are never sent this command.
 Other Compx receivers (`FA0A`, mouse dongles) are not targets of this provider.
+
+A 20-byte `FA09` collection that leaves the 13 4A query unanswered and calls itself
+`2.4G Wireless Receiver` gets one read-only identity query (`13 05 01 00`, checksum
+`19`), at most every 5 minutes. Only a reply naming the Redragon K673 Pro (model bytes
+`03 00 00 00 00 BA`) switches that path to the identity query alone; that keyboard never
+answers 13 4A. The CompX mouse reader (`PulsarProvider`) sends its 17-byte frame to `FA09`
+only on an interface-1 `FF02:0002` collection that takes it, never to the 20-byte one.

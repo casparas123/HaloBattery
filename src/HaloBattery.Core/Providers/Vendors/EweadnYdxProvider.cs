@@ -12,10 +12,15 @@ public sealed record EweadnYdxSnapshot(int Cursor, IReadOnlyDictionary<string, D
 // providers/eweadn_ydx.py, pinned PR406 ad77d41 and EWEADN YDX vendor
 // bundles named there: SAME receiver's input04/32 and feature05/32, ONLYGET05.
 // No output/SET_FEATURE/push listener. EndgameWE byte identity helper reused frozen.
+// The Remotto MadMouse ships on the same receiver id (product string 'MadMouse') with a
+// 136-byte feature collection (two owners' dumps in krisgfx9/Wireless-Device-Battery-Monitor
+// #1453, plus HaloBattery #929): accepted by exact length only, and the single GET feature 5
+// is sized to that collection's own feature length (32 stays 32).
 public sealed class EweadnYdxProvider : IDeviceProvider
 {
     public const ushort VendorId = 0x04f3, ProductId = 0x026f;
     public const int ReportLength = 32, DrainLimit = 32, MaxReceivers = 256;
+    private const string DefaultName = "EWEADN X23 Pro", MadMouseName = "Remotto MadMouse";
     public const double TimeoutSeconds = 1.5;
     private readonly IHidTransport transport;
     private readonly Func<double> monotonic;
@@ -82,7 +87,12 @@ public sealed class EweadnYdxProvider : IDeviceProvider
         return null;
     }
     public static string? RoleFromLengths(HidReportLengths? lengths) => lengths switch
-    { { Input: 32, Output: 0, Feature: 0 } => "input", { Input: 0, Output: 0, Feature: 32 } => "feature", _ => null };
+    { { Input: 32, Output: 0, Feature: 0 } => "input", { Input: 0, Output: 0, Feature: 32 or 136 } => "feature", _ => null };
+    // Allowlist, not a range: unknown feature sizes stay fail-closed.
+    private static string LengthsText(HidReportLengths? lengths) => lengths is { } l ? $"{l.Input}/{l.Output}/{l.Feature}" : "unknown";
+    // The receiver's product string names the mouse; the key never depends on it.
+    public static string DisplayName(IReadOnlyList<HidDeviceInfo> entries) =>
+        entries.Count != 0 && entries.All(e => string.Equals(e.Product?.Trim(), "MadMouse", StringComparison.OrdinalIgnoreCase)) ? MadMouseName : DefaultName;
     // IHidDevice has a mandatory method, so explicit legacyDescriptor represents
     // Python's ABSENT callable metadata. A rejected native contract NEVER falls back.
     public static string? CollectionRole(IHidDevice device, bool legacyDescriptor = false) => legacyDescriptor ? DescriptorRole(device.GetReportDescriptor() ?? []) : RoleFromLengths(device.GetReportLengths());
@@ -101,8 +111,12 @@ public sealed class EweadnYdxProvider : IDeviceProvider
         try
         {
             var roles = new Dictionary<string, IHidDevice>(StringComparer.Ordinal);
+            // GET feature 5 uses the feature collection's own length, carried from the
+            // classification (the legacy descriptor role only accepts 31 bytes + report id).
+            int featureLength = ReportLength, collection = 0;
             foreach (var entry in entries)
             {
+                collection++;
                 if (Now(token) >= deadline) return new(true);
                 token.ThrowIfCancellationRequested(); var device = transport.OpenPath(entry.Path); opened.Add(device); token.ThrowIfCancellationRequested();
                 if (Now(token) >= deadline) return new(true);
@@ -115,6 +129,8 @@ public sealed class EweadnYdxProvider : IDeviceProvider
                     // ONLY the accepted read-only desired-access-zero metadata reader.
                     if (lengths is null && supplementCaps) { token.ThrowIfCancellationRequested(); lengths = caps.Get(entry.Path); token.ThrowIfCancellationRequested(); }
                     role = RoleFromLengths(lengths);
+                    diagnostics.Add($"  collection {collection}: in/out/feature {LengthsText(lengths)} -> {role ?? "unsupported"}");
+                    if (role == "feature" && lengths is { } accepted) featureLength = accepted.Feature;
                 }
                 if (role is null || roles.ContainsKey(role)) { diagnostics.Add("  ambiguous or unsupported report contracts"); return new(); }
                 roles[role] = device;
@@ -129,7 +145,7 @@ public sealed class EweadnYdxProvider : IDeviceProvider
             if (!drained) { diagnostics.Add("  status queue did not drain"); return new(true); }
             token.ThrowIfCancellationRequested(); reader.SetNonBlocking(false); token.ThrowIfCancellationRequested();
             if (Now(token) >= deadline) return new(true);
-            token.ThrowIfCancellationRequested(); feature.GetFeatureReport(5, ReportLength); token.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested(); feature.GetFeatureReport(5, featureLength); token.ThrowIfCancellationRequested();
             double now = Now(token); if (now >= deadline) return new(true);
             // TODO(v2-behavior): source permits direct helper callers to pass0,
             // then raises ZeroDivisionError HERE, after triggering GET05.
@@ -184,8 +200,8 @@ public sealed class EweadnYdxProvider : IDeviceProvider
         var output = new List<DeviceStatus>();
         for (int index = 0; index < ordered.Count; index++)
         {
-            var group = ordered[index]; string key = Key(group.Path); var entries = group.Entries.Values.ToArray();
-            diagnostics.Add($"[EWEADN YDX] X23 Pro 04f3:026f ({entries.Length} collections)");
+            var group = ordered[index]; string key = Key(group.Path); var entries = group.Entries.Values.ToArray(); string name = DisplayName(entries);
+            diagnostics.Add($"[EWEADN YDX] {(name == DefaultName ? "X23 Pro" : name)} 04f3:026f ({entries.Length} collections)");
             EweadnYdxReadResult result;
             if (Now(token) < deadline)
             {
@@ -197,12 +213,12 @@ public sealed class EweadnYdxProvider : IDeviceProvider
             token.ThrowIfCancellationRequested();
             if (result.Deferred)
             {
-                var previous = last.GetValueOrDefault(key) ?? new(key, "EWEADN X23 Pro", Source: Name, Kind: "mouse");
-                output.Add(Copy(previous) with { Online = false, Charging = false, ChargingKnown = false, PollingStale = true, PollingPaused = false, WakeOnInput = false });
+                var previous = last.GetValueOrDefault(key) ?? new(key, name, Source: Name, Kind: "mouse");
+                output.Add(Copy(previous) with { Name = name, Online = false, Charging = false, ChargingKnown = false, PollingStale = true, PollingPaused = false, WakeOnInput = false });
                 diagnostics.Add("  status deferred; cached value is not a fresh reading"); continue;
             }
             (int? Level, bool Charging, bool Online, bool ChargingKnown) reading = result.Reading ?? (null, false, false, false);
-            var status = new DeviceStatus(key, "EWEADN X23 Pro", reading.Level, reading.Charging, reading.Online, Name, Kind: "mouse", WakeOnInput: true, ChargingKnown: reading.ChargingKnown);
+            var status = new DeviceStatus(key, name, reading.Level, reading.Charging, reading.Online, Name, Kind: "mouse", WakeOnInput: true, ChargingKnown: reading.ChargingKnown);
             output.Add(status); if (result.Reading is not null) last[key] = Copy(status);
         }
         return output;

@@ -76,6 +76,11 @@ public sealed partial class TurtleBeachProvider : IDeviceProvider
     private async Task<(int? Level, string? Name, bool? Charging)> ReadStatus(byte[] path, ushort pid, CancellationToken token)
     {
         if (CoapPids.Contains(pid)) return await InvokeRead(reads?.Coap, path, ReadCoap, token).ConfigureAwait(false);
+        if (GsiOnlyPids.Contains(pid))
+        {
+            Note("    (asking GSI only, the request Swarm II sends this model)");
+            return await ReadGsiOnly(path, token).ConfigureAwait(false);
+        }
         var sinf = await InvokeRead(reads?.Sinf, path, ReadSinf, token).ConfigureAwait(false);
         if (sinf.Level is null && CoapFallbackPids.Contains(pid))
         {

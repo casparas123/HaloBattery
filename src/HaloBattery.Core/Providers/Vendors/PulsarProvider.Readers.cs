@@ -34,10 +34,10 @@ public sealed partial class PulsarProvider
                 }
                 if (i == 0 && waited > 0) Note($"  first frame after {waited} extra wait(s) of 250 ms");
                 Note($"  reply {i + 1}: " + Hex(r));
-                if (kind switch { PulsarQueryKind.Power or PulsarQueryKind.LinkedPower => CompXProtocol.ParsePower(r) is not null, PulsarQueryKind.Me5Power => ParseMe5Power(r) is not null, _ => ParseModel(r) is not null }) return r.ToArray();
+                if (kind switch { PulsarQueryKind.Power or PulsarQueryKind.LinkedPower => CompXProtocol.ParsePower(r) is not null, PulsarQueryKind.Me5Power => ParseMe5Power(r) is not null, PulsarQueryKind.NordicModel => ParseNordicModel(r) is not null, _ => ParseModel(r) is not null }) return r.ToArray();
                 await Delay(.02, token).ConfigureAwait(false);
             }
-            Note($"  no {(kind == PulsarQueryKind.Model ? "model" : "power")} reply (events and short frames are ignored)"); return null;
+            Note($"  no {(kind is PulsarQueryKind.Model or PulsarQueryKind.NordicModel ? "model" : "power")} reply (events and short frames are ignored)"); return null;
         }
         catch (Exception e) when (IsIo(e)) { Note("  query error: " + e.Message); return null; }
         finally { Close(dev); }
@@ -66,6 +66,33 @@ public sealed partial class PulsarProvider
             token.ThrowIfCancellationRequested(); name = model is not null ? $"{model} ({link})" : ""; models[key] = name;
         }
         return name;
+    }
+    /// <summary>#932: the model of the mouse behind a Pulsar 4K receiver, asked with the 0x01 handshake
+    /// (MakeNordicModelRequest) only after the receiver gave a level this poll. A valid answer, known MID
+    /// or not, is kept while the receiver stays plugged in on the same HID path; no valid answer is asked
+    /// again at the next reading, NordicModelAttempts times in all, then the receiver keeps its own name.
+    /// Null means the receiver's own name. A mouse paired anew to the same receiver while it stays
+    /// plugged in keeps the first name until the receiver is unplugged (it is not asked every poll).</summary>
+    private async Task<string?> NordicModel(string key, byte[] path, CancellationToken token)
+    {
+        string where = Convert.ToHexString(path);
+        if (nordicModels.TryGetValue(key, out var known) && known.Path == where)
+        {
+            if (known.Settled) return known.Model;
+        }
+        else known = new(where, null, 0, false);
+        int? mid = ParseNordicModel(await Query(path, MakeNordicModelRequest(), PulsarQueryKind.NordicModel, token).ConfigureAwait(false));
+        token.ThrowIfCancellationRequested(); int attempts = known.Attempts + 1;
+        if (mid is int found)
+        {
+            string? model = PulsarNordicModelNames.ModelName(found);
+            Note($"  model: ({PulsarNordicModelNames.Cid}, {found}) -> {model ?? "unknown MID"}");
+            nordicModels[key] = known with { Model = model, Attempts = attempts, Settled = true };
+            return model;
+        }
+        Note($"  model: no valid reply (attempt {attempts} of {NordicModelAttempts})");
+        nordicModels[key] = known with { Attempts = attempts, Settled = attempts >= NordicModelAttempts };
+        return null;
     }
     private async Task<int?> QuerySonix(byte[] path, CancellationToken token)
     {

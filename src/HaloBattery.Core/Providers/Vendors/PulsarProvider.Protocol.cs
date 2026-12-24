@@ -1,3 +1,4 @@
+using HaloBattery.Core.Providers.Vendors.Pulsar;
 using HaloBattery.Core.Providers.Vendors.Shared;
 
 namespace HaloBattery.Core.Providers.Vendors;
@@ -32,6 +33,36 @@ public sealed partial class PulsarProvider
     {
         if (r.Length < 17 || r[0] != 8 || r[1] != 0x10 || r[16] != CompXProtocol.Checksum(r[..16]) || r[2] != 0 || r[5] < 2) return null;
         return (r[6], r[7]);
+    }
+
+    /// <summary>#932: Pulsar's 4K receiver for its Nordic wireless mice; the only id whose mouse is asked
+    /// its model with the 0x01 handshake.</summary>
+    public const ushort NordicReceiverPid = 0xf509;
+    /// <summary>#932: the handshake Pulsar Fusion sends as a Nordic mouse connects (its "CheckPsd" query,
+    /// command 0x01), from packerlschupfer/pulsar-mouse-linux @ 7c7198d4b419eddbb7fef17ce00a9910d9a4998a
+    /// (MIT) src/pulsar_mouse/drivers/nordic.py, which quotes two usbmon captures of Fusion, and
+    /// OpenMouse-Project/mouse-protocol @ da38edb512abda0cabde626f6f60c0aab914e8ae (AGPL-3.0)
+    /// src/drivers/pulsar/pulsar-hid.ts; facts only, no code taken. Same 17-byte report-8 frame and
+    /// checksum as the power query, eight declared data bytes (byte 5), a four-byte nonce at bytes 6-9.
+    /// Fusion and both sources send a random nonce, and the mouse answers with the same CID and MID
+    /// whatever it is; this one is fixed to the nonce of a captured Fusion request so the frame is
+    /// always the same. Not zero: a zero nonce was refused (status 1 at byte 2).</summary>
+    public static byte[] MakeNordicModelRequest()
+    {
+        var frame = new byte[17]; frame[0] = 8; frame[1] = 1; frame[5] = 8;
+        frame[6] = 0x5f; frame[7] = 0x5f; frame[8] = 0x32; frame[9] = 0x5d;
+        frame[16] = (byte)CompXProtocol.Checksum(frame.AsSpan(0, 16)); return frame;
+    }
+    /// <summary>#932: the MID in an answer to the handshake: report 8, command 0x01, a valid checksum,
+    /// status 0 at byte 2, CID 6 at byte 10 (every model Fusion lists) and a non-zero MID at byte 11.
+    /// Bytes 6-9 (the nonce, transformed) and byte 12 are not used. Null for anything else: a refusal,
+    /// another CID, a power or event frame.</summary>
+    public static int? ParseNordicModel(ReadOnlySpan<byte> r)
+    {
+        if (r.Length < 17 || r[0] != 8 || r[1] != 1 || r[16] != CompXProtocol.Checksum(r[..16])) return null;
+        if (r[2] != 0) return null;   // refused
+        if (r[10] != PulsarNordicModelNames.Cid) return null;
+        return r[11] == 0 ? null : r[11];
     }
 
     /// <summary>providers/pulsar.py SONIX_BATTERY_COMMAND (#213).</summary>

@@ -53,7 +53,8 @@ public sealed class BatteryTrayCompxPortTests
 
     [Theory]
     // Receivers: asked whether the mouse is linked (command 03), then for the level.
-    [InlineData(0x3554, 0xf509, "Pulsar X2 V2 (2.4 GHz)")]
+    // #932: 3554:F509 (Pulsar 4K receiver) was pinned here as "Pulsar X2 V2 (2.4 GHz)"; it now also asks
+    // its mouse's model (0x01) after a level, so its exchange is pinned in Device932PulsarModelTests.
     [InlineData(0x3554, 0xf57c, "Kysona M600 (2.4 GHz)")]
     [InlineData(0x3554, 0xf524, "Compx 2.4 GHz mouse")]
     [InlineData(0x3554, 0xf52d, "Compx 2.4 GHz mouse")]

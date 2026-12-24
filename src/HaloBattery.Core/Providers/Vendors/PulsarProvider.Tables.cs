@@ -11,7 +11,7 @@ namespace HaloBattery.Core.Providers.Vendors;
 // ferloom PR #703 and Dark Project HIDUsb.dll 1.0.0.32 (#607); Pulsar web driver
 // bbb.pulsar.gg/cMouse cfg.json v1.3.14 and app.js (#660/#694); ATK HUB 3.2.35 BITMOUSE
 // filters (#671).
-public enum PulsarQueryKind { Power, Model, Me5Power, LinkedPower }
+public enum PulsarQueryKind { Power, Model, Me5Power, LinkedPower, NordicModel }
 public sealed partial class PulsarProvider
 {
     public static IReadOnlyDictionary<ushort, IReadOnlyDictionary<ushort, string>> Pids { get; } = new Dictionary<ushort, IReadOnlyDictionary<ushort, string>>
@@ -117,7 +117,10 @@ public sealed partial class PulsarProvider
             // qu1ncky/BatteryTray src/providers/oem_mouse.rs @0d0cb99 (MIT; facts only): more ids of
             // the same 08 04 frame on FF02:0002, all untested there. Each id has its own icon; no
             // cable folds into a receiver (no handoff was ever observed for these).
-            [0xf509] = "Pulsar X2 V2 (2.4 GHz)",
+            // #932: F509 is Pulsar's "4K Wireless Receiver", shared by all its Nordic wireless mice (X2 V2,
+            // X2H, X2A, Xlite V3, ...), so the id names no model; it was named "Pulsar X2 V2" before. The
+            // mouse that answers the 0x01 handshake names the icon instead (PulsarProvider.NordicModel).
+            [0xf509] = "Pulsar mouse (4K receiver)",
             [0xf57c] = "Kysona M600 (2.4 GHz)",
             [0xf57d] = "Kysona M600 (wired)",
             // "2.4G Wireless" / "2.4G Wireless Receiver": the product strings name no brand (an ARDOR

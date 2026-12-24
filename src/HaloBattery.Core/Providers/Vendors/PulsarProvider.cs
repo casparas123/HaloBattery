@@ -20,7 +20,12 @@ public sealed record PulsarSnapshotState(IReadOnlyDictionary<string, PulsarCache
     internal string? LeviatanReceiverPath { get; init; }
     internal TrackerSnapshot? Saved { get; init; }
     internal PulsarHandoff? Handoff { get; init; }
+    internal IReadOnlyDictionary<string, PulsarNordicModel>? NordicModels { get; init; }
 }
+/// <summary>#932: what the mouse behind a Pulsar 4K receiver said it is, per receiver key: the receiver's
+/// control path the answer came from, the model (null: unknown MID or no answer), how many handshakes were
+/// sent and whether it is settled (a valid answer, or the last allowed attempt failed).</summary>
+internal sealed record PulsarNordicModel(string Path, string? Model, int Attempts, bool Settled);
 /// <summary>#761 review: handoff evidence for the cables in <c>HandoffCables</c>, by poll number. Per receiver
 /// key, its control collection's path and the last poll it answered on that path; per cable control path, the
 /// poll it first enumerated and whether it took the receiver's icon (null until its first answer; false
@@ -50,6 +55,10 @@ public sealed partial class PulsarProvider : IDeviceProvider, IRefreshIntervalPr
     private readonly List<string> diagnostics = [];
     private readonly Dictionary<string, PulsarCachedReading> last = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> models = new(StringComparer.Ordinal);
+    // #932: the Pulsar 4K receiver's mouse model, by key (NordicModel).
+    private readonly Dictionary<string, PulsarNordicModel> nordicModels = new(StringComparer.Ordinal);
+    /// <summary>#932: handshakes sent to a 4K receiver's mouse without a valid answer before it keeps the receiver's name.</summary>
+    public const int NordicModelAttempts = 3;
     private Dictionary<string, string> aliases = new(StringComparer.Ordinal);
     private readonly HashSet<string> viaCable = new(StringComparer.Ordinal);
     private PulsarHandoff handoff = PulsarHandoff.Empty;
@@ -108,13 +117,15 @@ public sealed partial class PulsarProvider : IDeviceProvider, IRefreshIntervalPr
             pulsarBattery.ToDictionary(item => item.Key, item => item.Value.Describe(), StringComparer.Ordinal));
         return new(new Dictionary<string, PulsarCachedReading>(last, StringComparer.Ordinal),
             new Dictionary<string, string>(models, StringComparer.Ordinal), new Dictionary<string, string>(aliases, StringComparer.Ordinal),
-            new HashSet<string>(viaCable, StringComparer.Ordinal), compx.SnapshotCaps()) { Trackers = trackers, Saved = saved, LeviatanReceiverPath = leviatanReceiverPath, Handoff = handoff };
+            new HashSet<string>(viaCable, StringComparer.Ordinal), compx.SnapshotCaps()) { Trackers = trackers, Saved = saved, LeviatanReceiverPath = leviatanReceiverPath, Handoff = handoff,
+            NordicModels = new Dictionary<string, PulsarNordicModel>(nordicModels, StringComparer.Ordinal) };
     }
     private void Restore(PulsarSnapshotState state)
     {
         leviatanReceiverPath = state.LeviatanReceiverPath; handoff = state.Handoff ?? PulsarHandoff.Empty;
         last.Clear(); foreach (var item in state.Last) last[item.Key] = item.Value;
         models.Clear(); foreach (var item in state.Models) models[item.Key] = item.Value;
+        nordicModels.Clear(); foreach (var item in state.NordicModels ?? new Dictionary<string, PulsarNordicModel>()) nordicModels[item.Key] = item.Value;
         aliases = new(state.Aliases, StringComparer.Ordinal); viaCable.Clear(); viaCable.UnionWith(state.ViaCable); compx.RestoreCaps(state.Caps);
         if (state.Saved is { } saved)
         {
@@ -424,6 +435,11 @@ public sealed partial class PulsarProvider : IDeviceProvider, IRefreshIntervalPr
                         name = LeviatanWireless;
                     }
                 }
+                // #932: the 4K receiver is shared by Pulsar's Nordic mice. Once it gave a level this poll (the
+                // mouse is linked and answering), the mouse is asked which model it is (0x01, cached).
+                if (parsed is not null && vid == 0x3554 && pid == NordicReceiverPid
+                    && await NordicModel(key, d.Path, token).ConfigureAwait(false) is { } nordic)
+                    name = $"{nordic} (2.4 GHz)";
                 if (HandoffReceivers.Contains(key))
                 {
                     string path = Convert.ToHexString(d.Path);
@@ -533,7 +549,7 @@ public sealed partial class PulsarProvider : IDeviceProvider, IRefreshIntervalPr
                 Note($"[Pulsar] {name} did not answer; keeping {(cached.Level is int kept ? $"{kept}%" : "no level")}{(charging ? " (was charging)" : "")} greyed (its receiver is still plugged in; asleep, not charging)");
                 output.Add(new(key, name, cached.Level, false, false, Name, Kind: cached.Kind, WakeOnInput: true, Asleep: true));
             }
-            else { last.Remove(key); viaCable.Remove(key); models.Remove(key); }
+            else { last.Remove(key); viaCable.Remove(key); models.Remove(key); nordicModels.Remove(key); }
         }
         token.ThrowIfCancellationRequested(); return output;
     }

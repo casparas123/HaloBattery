@@ -549,6 +549,7 @@ turned on) asks the connected earbuds for each earbud and the case.
 | [ATK N9 Ultra](protocols.md#atk-n9-pro-cable-and-n9-ultra) | 2.4 GHz receiver; USB cable | Reported | Unverified | Level in 10% steps. With both plugged in, each shows its own icon. |
 | [ATK N9 V2 Ultimate / PRO / Ultra](protocols.md#atk-n9-v2-ultimate--pro--ultra) | 2.4 GHz receiver | Reported | Unverified |  |
 | [Audeze Maxwell](protocols.md#audeze-maxwell) | 2.4 GHz receiver or USB-C | USB-inferred | Verified |  |
+| [Audeze Maxwell 2 / Maxwell 2 ANC](protocols.md#audeze-maxwell) | 2.4 GHz receiver | Not reported | Unverified | Shown as Audeze Maxwell. |
 | [AULA A7Pro](protocols.md#aula-a7pro) | 2.4 GHz receiver or USB | USB-inferred | Unverified |  |
 | [Corsair HS80 Max v2 Wireless](protocols.md#corsair-void-v2-wireless-virtuoso-max-wireless-hs80-max-wireless) | Wireless receiver | Reported | Verified | Level read; iCUE shows no percentage to compare. Charging confirmed. |
 | [Corsair HS80 Max Wireless](protocols.md#corsair-void-v2-wireless-virtuoso-max-wireless-hs80-max-wireless) | Wireless receiver | Reported | Unverified |  |

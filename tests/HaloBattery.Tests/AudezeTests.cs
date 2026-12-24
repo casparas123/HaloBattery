@@ -53,10 +53,26 @@ public sealed class AudezeTests
         var dongle = Audeze(); var cable = Audeze("c", 0x4b1a); var s = new List<TurtleBeachTestStep> { Enum(dongle, cable) }; AudezeShort(s, cable, 85); var f = new AudezeTestTransport(s); var row = Assert.Single(await new AudezeProvider(f, f.Clock, f).PollAsync()); Assert.Equal("audeze:SN", row.Key); Assert.Equal(85, row.Level); Assert.True(row.Charging); f.Complete();
     }
     [Theory]
-    [InlineData(0x4b1e, 0xff13, 1, 0)] [InlineData(0x4b29, 0xff13, 1, 5)] [InlineData(0x4b19, 0xc, 1, 0)] [InlineData(0x4b19, 0xff13, 2, 0)]
+    [InlineData(0x4b1e, 0xff13, 1, 0)] [InlineData(0x4b29, 0xff13, 1, 5)] [InlineData(0x4ba9, 0xff13, 1, 5)] [InlineData(0x4b19, 0xc, 1, 0)] [InlineData(0x4b19, 0xff13, 2, 0)]
     public async Task OnlyKnownExactVendorCollectionIsWrittenButMaxwellTwoInterfaceFiveIsAllowed(int pid, int page, int usage, int iface)
     {
-        var a = Audeze(pid: pid) with { UsagePage = (ushort)page, Usage = (ushort)usage, InterfaceNumber = iface }; var s = new List<TurtleBeachTestStep> { Enum(a) }; bool query = pid == 0x4b29; if (query) AudezeShort(s, a, 85); var f = new AudezeTestTransport(s); var rows = await new AudezeProvider(f, f.Clock, f).PollAsync(); if (query) Assert.Equal(85, Assert.Single(rows).Level); else if (pid == 0x4b1e) Assert.Empty(rows); else { var row = Assert.Single(rows); Assert.Null(row.Level); Assert.True(row.Online); } f.Complete();
+        var a = Audeze(pid: pid) with { UsagePage = (ushort)page, Usage = (ushort)usage, InterfaceNumber = iface }; var s = new List<TurtleBeachTestStep> { Enum(a) }; bool query = pid is 0x4b29 or 0x4ba9; if (query) AudezeShort(s, a, 85); var f = new AudezeTestTransport(s); var rows = await new AudezeProvider(f, f.Clock, f).PollAsync(); if (query) Assert.Equal(85, Assert.Single(rows).Level); else if (pid == 0x4b1e) Assert.Empty(rows); else { var row = Assert.Single(rows); Assert.Null(row.Level); Assert.True(row.Online); } f.Complete();
+    }
+    /// <summary>#931: the reporter's Maxwell 2 ANC dongle (3329:4BA9) lists three collections on interface 5,
+    /// consumer control first. Only FF13:0001 is opened, with the one battery packet, and its answer is the level.</summary>
+    [Fact]
+    public async Task MaxwellTwoAncDongleAsTheReporterSawItIsReadOnItsVendorCollectionOnly()
+    {
+        var consumer = Audeze("c", 0x4ba9) with { UsagePage = 0x000c, Usage = 1, InterfaceNumber = 5 };
+        var vendor = Audeze("v", 0x4ba9) with { InterfaceNumber = 5 };
+        var telephony = Audeze("t", 0x4ba9) with { UsagePage = 0x000b, Usage = 5, InterfaceNumber = 5 };
+        var s = new List<TurtleBeachTestStep> { Enum(consumer, vendor, telephony) }; AudezeShort(s, vendor, 61);
+        var f = new AudezeTestTransport(s); var provider = new AudezeProvider(f, f.Clock, f);
+        var row = Assert.Single(await provider.PollAsync());
+        Assert.Equal("audeze:SN", row.Key); Assert.Equal("Audeze Maxwell", row.Name); Assert.Equal(61, row.Level); Assert.True(row.Online); Assert.False(row.Charging);
+        Assert.Contains("[Audeze] Audeze Maxwell 2 ANC pid=4ba9, interfaces: 3", provider.Diagnostics);
+        Assert.DoesNotContain(provider.Diagnostics, line => line.Contains("not a known Maxwell"));
+        f.Complete();
     }
     [Theory]
     [InlineData(false)] [InlineData(true)]

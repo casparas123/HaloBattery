@@ -20,7 +20,10 @@ public sealed class AudezeProvider : IDeviceProvider
     public const string StuckText = "no answer from the headset - unplug the dongle and plug it back in";
     public const string WakingText = "connected, battery level not reported yet";
     public static IReadOnlyDictionary<ushort, string> Known { get; } = new Dictionary<ushort, string>
-    { [0x4b19] = "Audeze Maxwell", [0x4b18] = "Audeze Maxwell (Xbox)", [0x4b1a] = "Audeze Maxwell (USB cable)", [0x4b29] = "Audeze Maxwell 2", [0x4b28] = "Audeze Maxwell 2 (Xbox)" };
+    { [0x4b19] = "Audeze Maxwell", [0x4b18] = "Audeze Maxwell (Xbox)", [0x4b1a] = "Audeze Maxwell (USB cable)", [0x4b29] = "Audeze Maxwell 2", [0x4b28] = "Audeze Maxwell 2 (Xbox)",
+      // #931: Maxwell 2 ANC on its PlayStation/PC dongle, the same FF13:0001 collection on interface 5
+      // (HeadsetControl audeze_maxwell2.hpp, PR #644, tested on hardware there with the Maxwell 2 exchange).
+      [0x4ba9] = "Audeze Maxwell 2 ANC" };
     public static IReadOnlySet<ushort> CablePids { get; } = new HashSet<ushort> { 0x4b1a };
     private static readonly byte[][] init =
     [

@@ -280,6 +280,7 @@ turned on) asks the connected earbuds for each earbud and the case.
 | [NZXT Lift Elite Wireless](protocols.md#nzxt-lift-elite-wireless-1e712101) | 2.4 GHz receiver; USB cable | Reported | Verified |  |
 | [PowerColor ALPHYN AM10](protocols.md#powercolor-alphyn-am10) | 2.4 GHz receiver | Reported | Verified | Level and charging confirmed on the receiver. |
 | [Press Play ICARUS V2 Nearlink](protocols.md#press-play) | 2.4 GHz receiver | Reported | Unverified |  |
+| [Pulsar 4K Wireless Receiver (Pulsar Nordic mice)](protocols.md#compx-mice-from-batterytray) | 4K receiver | Reported | Unverified | Named after the mouse it is paired with. |
 | [Pulsar eS X2](protocols.md#pulsar-es-xlite-and-es-x2-es-link-dongle) | eS LINK dongle; USB cable | Reported | Unverified | Same protocol as the VAXEE mice. |
 | [Pulsar eS Xlite](protocols.md#pulsar-es-xlite-and-es-x2-es-link-dongle) | eS LINK dongle; USB cable | Reported | Verified | Level matches Pulsar's web driver on the dongle; charging shows on the cable. |
 | [Pulsar Feinmann FO1](protocols.md#pulsar-x2-v3-feinmann-and-zywoo) | 8K receiver | Reported | Unverified |  |
@@ -287,7 +288,6 @@ turned on) asks the connected earbuds for each earbud and the case.
 | [Pulsar PRO Dongle / ZYWOO The Chosen X](protocols.md#pulsar-x2-v3-feinmann-and-zywoo) | 2.4 GHz receiver; USB cable | Reported | Unverified |  |
 | [Pulsar X2 CrazyLight Medium](protocols.md#pulsar-mice-on-the-8k-dongle-gen2-model-names) | LED 8K receiver; USB cable | Reported | Verified | Charging percentage may be unavailable. |
 | [Pulsar X2 CrazyLight Mini](protocols.md#pulsar-x2-v2-mini-pulsar-x2-crazylight-mini-atk-vxe-r1-se-vxe-r1-pro-max) | 2.4 GHz receiver; USB cable | Reported | Verified |  |
-| [Pulsar X2 V2 (second receiver)](protocols.md#compx-mice-from-batterytray) | 2.4 GHz receiver | Reported | Unverified |  |
 | [Pulsar X2 V2 Mini](protocols.md#pulsar-x2-v2-mini-pulsar-x2-crazylight-mini-atk-vxe-r1-se-vxe-r1-pro-max) | 2.4 GHz receiver; USB cable | Reported | Verified |  |
 | [Pulsar X2 V3 / X2 V3 Mini / X2 V3 eS](protocols.md#pulsar-x2-v3-feinmann-and-zywoo) | 1K or 8K receiver; supported USB cable | Reported | Unverified |  |
 | [Pulsar X2A V3 and other wired XS-1 mice](protocols.md#pulsar-x2-v3-feinmann-and-zywoo) | USB cable | USB-inferred | Unverified |  |

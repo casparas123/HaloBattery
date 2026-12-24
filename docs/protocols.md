@@ -1364,7 +1364,8 @@ above (level byte 6, charging byte 7, millivolts bytes 8-9, `0x55`-sum checksum)
 `qu1ncky/BatteryTray src/providers/oem_mouse.rs @0d0cb99 (MIT)`, facts only (own C# code; that
 project marks none of these as tested on hardware). Halo has not tested any of them either.
 
-- Receivers: Pulsar X2 V2 second receiver `3554:F509`, Kysona M600 `3554:F57C`, the unbranded
+- Receivers: Pulsar 4K Wireless Receiver `3554:F509` (named after its mouse, see below), Kysona
+  M600 `3554:F57C`, the unbranded
   "2.4G Wireless" `3554:F524` and "2.4G Wireless Receiver" `3554:F52D` (an ARDOR GAMING Phantom
   PRO V2 was seen behind F52D; both keep the neutral name "Compx 2.4 GHz mouse"), Red Square Kiro
   `3554:FB5A`, GravaStar `3554:F575` / `F577`, VXE MAD R 1K dongle `373B:104D`, Corsair Sabre v2
@@ -1390,6 +1391,56 @@ NANO dongle, which BatteryTray asks for the level alone). "Not linked" ends the 
 the level request, so the last reading stays greyed as asleep instead of showing a repeated
 level. A refused or missing answer asks the level as before. Cables and every id Halo already
 shipped keep their exchange unchanged (no `03` frame).
+
+**Model of the mouse on the Pulsar 4K receiver (command 01), `3554:F509` only.** `3554:F509` is
+Pulsar's "Pulsar 4K Wireless Receiver", not one mouse's: it serves Pulsar's Nordic-chipset wireless
+mice, which share `3554:F507` (cable), `F508` (1K receiver) and `F509` (4K receiver) between about
+twenty models (packerlschupfer/pulsar-mouse-linux at `7c7198d4b419eddbb7fef17ce00a9910d9a4998a`,
+MIT, `src/pulsar_mouse/drivers/nordic.py`; Matthias-VdC/scripts' `pulsar-4k` README: "any mouse that
+uses the 4K dongle (X2H, X2V2, X2A)"). Halo 2.1.1 called it "Pulsar X2 V2"; the
+[#932](https://github.com/HeyOkay/HaloBattery/issues/932) reporter has a Pulsar Xlite V3 on it (link
+reply `08 03 00 00 00 01 01 8c cc 75 ..`, power reply `08 04 00 00 00 02 50 00 0f be ..` = 80 %,
+4030 mV; the level was right, only the name was wrong).
+
+Pulsar Fusion tells these mice apart with its "CheckPsd" query, command `01`, sent right after it
+connects (pulsar-mouse-linux, above, from Fusion's own log and two usbmon captures of it; the same
+exchange and the same model table are in OpenMouse-Project/mouse-protocol at
+`da38edb512abda0cabde626f6f60c0aab914e8ae`, AGPL-3.0, `src/drivers/pulsar/pulsar-hid.ts` and
+`model-names.ts`, facts only). Same 17-byte report-8 frame and `0x55`-sum checksum as `08 04`: the
+request declares eight data bytes and carries a four-byte nonce at bytes 6-9, and the answer is
+`08 01 00 00 00 08 <four bytes> <CID> <MID> ..`. The captures: `> 08 01 00 00 00 08 5f 5f 32 5d ..`
+and `< 08 01 00 00 00 08 c4 f7 f3 d3 06 07 02 ..`: bytes 6-9 are the nonce transformed (not used),
+byte 10 the CID (6), byte 11 the MID (7), byte 12 unexplained. The pair came back the same under
+another nonce; a zero nonce was refused (status 1 at byte 2). Fusion and both sources send a random
+nonce; Halo always sends the captured one: `08 01 00 00 00 08 5f 5f 32 5d 00 00 00 00 00 00 f7`. An
+answer counts only with report 8, command `01`, a valid checksum, status 0, CID 6 and a MID other
+than 0; anything else (a refusal, a power or event frame) is no answer. Halo sends command `01` and
+nothing else: that source warns that untried command bytes are risky (`09` is the factory reset).
+
+When: only to `3554:F509`, and only after the receiver gave a level in the same poll (so the mouse is
+linked and answering), on the same control collection. A valid answer, known MID or not, is kept for
+as long as the receiver stays plugged in on the same HID path; no valid answer is asked again at the
+next reading, three attempts in all, after which the receiver keeps its own name until it is
+unplugged. A mouse paired anew to the same receiver while it stays plugged in keeps the first name
+until the receiver is unplugged (the question is not sent every poll).
+
+Names, by MID (CID 6; Fusion's `Cfg.ini` as listed by both sources, written the way Halo names Pulsar
+mice, without "Wireless"): `01` Xlite, `02` Xlite Mini, `03` X2 Mini, `04` X2, `05` X2 Mini Bruce Lee,
+`06` X2 Bruce Lee, `07` Xlite V3, `08` X2A, `09` X2A Mini, `0A` X2 V2, `0B` X2 V2 Mini, `0C` X2H, `0D`
+X2H Mini, `0E` Xlite V3 Mini, `0F` Xlite V3 Large, `10` Xlite V3 Custom Optical, `11` Xlite V3 Custom
+Mech, `12` and `14` X2 Custom Optical, `13` and `15` X2 Custom Mech (the file lists those two names
+twice, for models with different button counts), each prefixed "Pulsar". Only (6, 7), an Xlite V3, has
+been read off hardware, in pulsar-mouse-linux (over that mouse's cable and 1K receiver); none of it
+has been tested through `3554:F509` in Halo yet. A known MID names the icon "Pulsar <model> (2.4 GHz)"
+(e.g. "Pulsar Xlite V3 (2.4 GHz)"); an unknown MID or no answer keeps "Pulsar mouse (4K
+receiver)", since one receiver id serves every model and a guess would be worse. The key stays
+`pulsar:3554f509`, so a renamed icon and its history are kept. Diagnostics, under the receiver's
+`[Pulsar]` section: `model: (6, 7) -> Pulsar Xlite V3`, `model: (6, 153) -> unknown MID` (decimal
+numbers), or `model: no valid reply (attempt N of 3)`.
+
+The cable `3554:F507` and the 1K receiver `3554:F508` use the same scheme according to that source,
+but keep their names ("Pulsar X2 V2 Mini (wired)" / "(wireless)") and are not asked command `01`:
+untested here.
 
 Left out: the VGN Dragonfly F2 cable `3554:FB57` (VGN's own notes, see the
 [BatteryHub CompX section](#compx-layout-receivers-and-cables-batteryhub-114), say these mice

@@ -178,6 +178,75 @@ public sealed class LogitechG435Tests
         var status = Assert.Single(await provider.PollAsync()); Assert.Equal(56, status.Level); Assert.True(status.Online);
         fixture.FailOpen = false; fixture.Replies = new([[], LogitechG435Adapters.Good]); await provider.PollAsync(); Assert.Equal(3, fixture.OpenAttempts);
     }
+    // #921: a Diagnostics file saved between two reads showed only "cached (590 s ago)",
+    // hiding which step of the read failed. Each step is logged and repeated while cached.
+    [Fact]
+    public async Task FailedReadStepsStayInDiagnosticsWhileTheResultIsCached()
+    {
+        var fixture = new LogitechG435Adapters.Fixture { Replies = new([[], LogitechG435Adapters.Garbage]) };
+        var provider = new LogitechG435RtkProvider(fixture, fixture.Clock);
+        Assert.False(Assert.Single(await provider.PollAsync()).Online);
+        string[] steps = ["enter -> 64", "enter ack: (empty)", "remote on -> 64", "battery -> 64", "no battery reply", "* read(s); other replies: 06 11 22 33 44 55 66 77", "remote off -> 64", "exit -> 64"];
+        AssertLines(steps.Select(line => "  " + line), provider.Diagnostics.Skip(1));
+        fixture.Clock.Now += 15;
+        Assert.False(Assert.Single(await provider.PollAsync()).Online); Assert.Equal(1, fixture.OpenAttempts);
+        var cached = provider.Diagnostics;
+        Assert.StartsWith("  cached (", cached[1]); Assert.Equal("  last read:", cached[2]);
+        AssertLines(steps.Select(line => "    " + line), cached.Skip(3));
+    }
+
+    [Fact]
+    public async Task SuccessfulReadLogsTheBatteryReplyAndRepeatsItWhileCached()
+    {
+        var fixture = new LogitechG435Adapters.Fixture { Replies = new([[], LogitechG435Adapters.Good]) };
+        var provider = new LogitechG435RtkProvider(fixture, fixture.Clock);
+        Assert.Equal(56, Assert.Single(await provider.PollAsync()).Level);
+        string[] steps = ["enter -> 64", "enter ack: (empty)", "remote on -> 64", "battery -> 64", "battery reply on read 1: 06 06 80 00 00 0f 00 00", "remote off -> 64", "exit -> 64", "3840 mV -> about 56%"];
+        Assert.Equal(steps.Select(line => "  " + line), provider.Diagnostics.Skip(1));
+        fixture.Clock.Now += 60;
+        Assert.Equal(56, Assert.Single(await provider.PollAsync()).Level);
+        Assert.Equal(steps.Select(line => "    " + line), provider.Diagnostics.Skip(3));
+    }
+
+    [Fact]
+    public async Task EveryWriteResultIsLoggedIncludingZeroAndRefusals()
+    {
+        var fixture = new LogitechG435Adapters.Fixture
+        {
+            Replies = new([[1, 2, 3], LogitechG435Adapters.Good]),
+            SendResult = frame => frame[11] == 0x31 ? 0 : frame[1] == 4 && frame[10] == 0xe1 && frame[11] == 0 ? -1 : null
+        };
+        var provider = new LogitechG435RtkProvider(fixture, fixture.Clock);
+        Assert.Equal(56, Assert.Single(await provider.PollAsync()).Level);
+        Assert.Contains("  enter ack: 01 02 03", provider.Diagnostics);
+        Assert.Contains("  battery -> 0", provider.Diagnostics);
+        Assert.Contains("  remote off: feature write refused (-1)", provider.Diagnostics);
+    }
+
+    [Fact]
+    public async Task OtherRepliesAreDistinctCappedAtThreeAndCutToTwentyBytes()
+    {
+        byte[] local102 = [6, 0x80, 0, 102, 0];
+        var fixture = new LogitechG435Adapters.Fixture { Replies = new([[], LogitechG435Adapters.Garbage, [], LogitechG435Adapters.Garbage, local102, Enumerable.Repeat((byte)0xaa, 64).ToArray(), [1, 2]]) };
+        var provider = new LogitechG435RtkProvider(fixture, fixture.Clock);
+        await provider.PollAsync();
+        var line = Assert.Single(provider.Diagnostics, text => text.Contains("other replies:"));
+        Assert.EndsWith("other replies: 06 11 22 33 44 55 66 77 | 06 80 00 66 00 | " + string.Join(" ", Enumerable.Repeat("aa", 20)), line);
+    }
+
+    // A "*" at the start of an expected line stands for the read count, which depends on clock rounding.
+    private static void AssertLines(IEnumerable<string> expected, IEnumerable<string> actual)
+    {
+        var want = expected.ToArray(); var got = actual.ToArray();
+        Assert.Equal(want.Length, got.Length);
+        for (var index = 0; index < want.Length; index++)
+        {
+            var star = want[index].IndexOf('*');
+            if (star < 0) { Assert.Equal(want[index], got[index]); continue; }
+            Assert.StartsWith(want[index][..star], got[index]); Assert.EndsWith(want[index][(star + 1)..], got[index]);
+            Assert.Matches("^ +[0-9]+ read", got[index]);
+        }
+    }
     private static void AssertRestored(LogitechG435Adapters.Fixture fixture)
     {
         Assert.Equal(8, fixture.Sent[^1][1]); Assert.Equal(1, fixture.Closes);

@@ -66,6 +66,7 @@
       "sendErrorPolicy": "abort",
       "readErrorPolicy": "abort",
       "traceReplies": true,
+      "traceBytes": 20,
       "parser": "reply"
     }
   ],

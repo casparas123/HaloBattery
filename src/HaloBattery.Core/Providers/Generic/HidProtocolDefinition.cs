@@ -164,6 +164,9 @@ public sealed class HidExchangeDefinition
     // #816: write the sent request, each reply's start and the outcome to Diagnostics (a test build
     // for a reader nobody has confirmed yet; JSON readers are otherwise silent unless I/O fails).
     public bool TraceReplies { get; set; }
+    // #854: how many leading bytes of each traced report Diagnostics show (a reader whose
+    // command and value sit past byte 12 needs more to tell its answers apart).
+    public int TraceBytes { get; set; } = 12;
     public int DrainTimeoutMs { get; set; }
     public bool MonotonicDeadline { get; set; }
     public HidDeadlineScope DeadlineScope { get; set; } = HidDeadlineScope.Attempt;

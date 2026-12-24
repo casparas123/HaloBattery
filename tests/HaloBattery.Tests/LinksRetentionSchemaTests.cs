@@ -24,7 +24,7 @@ public sealed class LinksRetentionSchemaTests
         Assert.Empty(group.DonglePids); Assert.Equal(HidReadingChoice.First, group.Choose);
         Assert.False(Assert.Single(group.Bindings).AnyPid); Assert.Empty(Assert.Single(group.Bindings).Filter.Pages);
         Assert.Empty(exchange.AlternativeReadLengths); Assert.False(exchange.RequireExactWrite); Assert.False(exchange.CapsInputOutput);
-        Assert.False(exchange.Packet.UseFeatureReportLength); Assert.Equal(0, exchange.InvalidReplyDelayMs); Assert.Null(exchange.IgnoredReplyChecks);
+        Assert.False(exchange.Packet.UseFeatureReportLength); Assert.Equal(0, exchange.InvalidReplyDelayMs); Assert.Equal(12, exchange.TraceBytes); Assert.Null(exchange.IgnoredReplyChecks);
         var rule = Assert.Single(Assert.Single(model.Parsers).Cases); Assert.Empty(rule.NumericChecks); Assert.Null(rule.Temperature);
         Assert.False(rule.Level!.BigEndian); Assert.False(rule.Level.Signed); Assert.Equal(65535, rule.Level.Mask); Assert.Equal(1, rule.Level.Scale); Assert.Null(rule.Level.Curve);
     }
@@ -96,6 +96,8 @@ public sealed class LinksRetentionSchemaTests
     [InlineData("invalidReplyDelayMs", "60001")]
     [InlineData("requireExactWrite", "1")]
     [InlineData("capsInputOutput", "null")]
+    [InlineData("traceBytes", "0")]
+    [InlineData("traceBytes", "65")]
     public void NewTransportControlsRejectInvalidTypesAndDelays(string member, string json)
     {
         Reject(root => Exchange(root)[member] = JsonNode.Parse(json));

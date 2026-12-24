@@ -499,7 +499,7 @@ public sealed partial class GenericHidProtocolProvider : IDeviceProvider
             ? Now() + totalMs / 1000.0 : 0;
         int attempts = exchange.AlternativeSendLengths.Length == 0 ? exchange.Attempts : exchange.AlternativeSendLengths.Length;
         int traced = 0;
-        void Trace(string what, byte[] bytes) { if (exchange.TraceReplies && traced++ < 8) Note($"[{Name}] {what} {Convert.ToHexString(bytes.AsSpan(0, Math.Min(bytes.Length, 12))).ToLowerInvariant()} ({bytes.Length} bytes)"); }
+        void Trace(string what, byte[] bytes) { if (exchange.TraceReplies && traced++ < 8) Note($"[{Name}] {what} {Convert.ToHexString(bytes.AsSpan(0, Math.Min(bytes.Length, exchange.TraceBytes))).ToLowerInvariant()} ({bytes.Length} bytes)"); }
         for (int attempt = 0; attempt < attempts; attempt++)
         {
             token.ThrowIfCancellationRequested();

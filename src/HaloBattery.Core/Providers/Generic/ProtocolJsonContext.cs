@@ -165,6 +165,7 @@ public static partial class ProtocolJson
         }
         Range(exchange.Attempts, 1, 64, "attempts");
         Range(exchange.ReadsPerAttempt, 1, 1024, "readsPerAttempt");
+        Range(exchange.TraceBytes, 1, 64, "traceBytes");
         Range(exchange.RetryDelayMs, 0, 60000, "retryDelayMs");
         Range(exchange.ReadDelayMs, 0, 60000, "readDelayMs");
         if (exchange.DeadlineMs is int deadline) Range(deadline, 1, 60000, "deadlineMs");

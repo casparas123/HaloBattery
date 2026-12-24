@@ -105,8 +105,8 @@ public sealed class Device854EposGsp670Tests
         Assert.Equal(1, device.Closed);
         Assert.Equal(
         [
-            "[epos] sent 01ebfe0100040005000400a5 (107 bytes)",
-            "[epos] reply 01ebfe01000400040006005c (107 bytes)",
+            "[epos] sent 01ebfe0100040005000400a50012000300000000 (107 bytes)",
+            "[epos] reply 01ebfe01000400040006005c00120003003c0002 (107 bytes)",
             "[epos] read: 60%"
         ], provider.Diagnostics);
     }

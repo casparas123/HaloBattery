@@ -3539,6 +3539,23 @@ alerts. No output/SET feature/configuration query or wired `026e` path is enable
 Link, byte types, complete length and range are checked before treating a full
 flag as 100%; unknown charging remains unknown.
 
+The Remotto MadMouse (also sold as MadMouse Neo) uses the same receiver id with
+the product string `MadMouse`. Its feature collection is 136 bytes instead of 32
+(`if1 000A:0000 0/0/136` next to the usual `32/0/0` input collection, in Windows
+in/out/feature lengths) in two independent owners' dumps in
+[krisgfx9/Wireless-Device-Battery-Monitor#1453](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor/issues/1453),
+and its receiver was skipped as "ambiguous or unsupported report contracts" in
+[#929](https://github.com/HeyOkay/HaloBattery/issues/929). The reader now also
+accepts exactly 136 for the feature collection (other sizes still fail closed)
+and sizes its one GET feature 5 to that collection's own length (136 here, 32 for
+the X23 Pro); nothing else is sent and the input 4 decoding is unchanged. A
+receiver whose product string is `MadMouse` is named Remotto MadMouse, under the
+same icon key. Diagnostics print each collection's lengths and role
+(`collection 1: in/out/feature 0/0/136 -> feature`). Unverified in Halo: the
+battery exchange is assumed to match the X23 Pro's.
+[DillanCidral/Joule#355](https://github.com/DillanCidral/Joule/issues/355) also
+groups the Ryunix Kojin MX10, Remotto MadMouse and SM809 Pro on this receiver.
+
 ### Delux M900 Pro and VGN N75 PRO
 
 [PR #407 at 675198a](https://github.com/HeyOkay/HaloBattery/pull/407) records passive

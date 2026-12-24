@@ -1,0 +1,4 @@
+### Added
+
+- Read the Remotto MadMouse on its 2.4 GHz receiver (the EWEADN X23 Pro's
+  receiver with a larger feature report). Not yet confirmed on hardware.

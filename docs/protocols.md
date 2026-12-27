@@ -3214,6 +3214,74 @@ The receiver is shared by several OEM keyboards; this provider claims it only wh
 
 The reporter's receiver in #723 has the same five interfaces as the AK980 V2 dongle documented by YellowHearth1/ajazz-ak980-v2-linux (`docs/PROTOCOL.md`): the 33-byte Sonix battery collection `FF60:0061` on interface 3 and an unused `FF59:0061` on interface 4. So it is asked with the ATTACKSHARK X66 exchange above (`20 01`, level in byte 3), only on interface 3, and only when the product string contains `AK980`. It gets its own icon (`ajazz:ak980`), named from the receiver's product string without its `2.4G` suffix. The reply has no charging flag. If the keyboard answers in another layout, the first eight bytes of that reply are written to the diagnostics and nothing is shown. The AK980 V2 (or a second AK980 PRO) would share the `ajazz:ak980` icon, so the last level is kept together with the product string and the HID path of the receiver collection that sent it: while the keyboard is silent, that level is shown greyed (for up to 300 s) only if that same path with the same product string is present. A silent V2, or a silent second PRO, plugged in after the first PRO therefore shows no level, while the same PRO receiver unplugged and plugged back into the same USB port (Windows keeps its path there) still shows its last level greyed. With both receivers present, the icon takes the name of the receiver whose level it shows. **Confirmed on hardware** in [#723](https://github.com/HeyOkay/HaloBattery/issues/723#issuecomment-7681249887): with the keyboard in 2.4 GHz mode the AJAZZ AK980 PRO icon showed 54 %, the same as the AJAZZ software and the keyboard itself.
 
+### IO Type 84 Magnetic Pro (2.4 GHz)
+
+**Connection:** the Sonix 2.4 GHz receiver `0C45:FEFE` with the product string
+"Type 84 Magnetic Pro BL 2.4G" (IO by Red Square Type 84 Magnetic Pro), vendor
+collection `FF60:0061` on interface 3. The #808 reporter's receiver lists keyboard
+`0001:0006` on interfaces 0 and 2, a mouse `0001:0002` on interface 1, consumer,
+system and `FFFF:0001` collections on interface 2, `FF60:0061` on interface 3 and
+`FF59:0061` on interface 4. Its manufacturer string is the localized Windows
+placeholder, so only the product string is matched (it must contain "Type 84",
+case-insensitive). Two other owners' dumps of the same receiver in BatteryHub's
+tracker (ferloom/Wireless-Device-Battery-Monitor #664, krisgfx9/Wireless-Device-Battery-Monitor
+#2323) give the Windows report lengths: interface 3 `33/33/0`, interface 4 `65/65/0`
+(input/output/feature, report id included); neither confirmed a battery read. Halo
+asks the interface-3 collection only when Windows reports both lengths as at least
+33 bytes or can't tell them; a shorter known length is skipped with a Diagnostics
+line. It never writes to `FF59:0061`.
+
+The exchange is the receiver's GetInfo read: stale input reports are drained first
+(up to 4, 10 ms each), then the 32-byte output report `AA 10 18 00 00 00 01 00` +
+zeros (GetInfo `0x10`, 24 bytes from address 0, last-packet flag set) is sent as
+`00 AA 10 18 00 00 00 01 ...` (33 bytes to hidapi), and input reports are read for
+up to 1.5 s. Only a reply starting `55 10 18` (after a leading report id 0 on a
+33-byte read) with at least 27 bytes counts: the level is byte 25 (0 to 100,
+anything else is no reading) and byte 26 non-zero is shown as charging. A
+`55 FC 04` or `55 FC 06` notification means the keyboard is asleep: no new level,
+and the last one is shown greyed as asleep. Other frames (such as the receiver's
+`A6 FF 01` wake notice) are ignored. Nothing else is ever sent (no profile, reset,
+calibration or lighting command). Diagnostics show the request, the first 12 bytes
+of each reply and the decoded result, and repeat the last question's lines on the
+polls in between.
+
+Sources: ashuuya/caelestia-io-type84 @`6c86a22bbfe6f1672168b84087a00cd277b2c4f2`
+(GPL-3.0-or-later; a Linux configurator and tray app written for this keyboard, VID
+`0C45`, receiver `FEFE`), facts only: `daemon/HidDiscovery.cpp` (`FF60` control
+collection, `FF59` stream node), `daemon/ProtocolIds.h` / `ProtocolIds.cpp` (32-byte
+packets, GetInfo `0x10`, battery = payload byte 17 clamped to 0..100, charging =
+payload byte 18 non-zero), `daemon/HidTransport.cpp` (the `AA <cmd> <len> <addr lo>
+<addr hi> 00 <last> 00` frame, `55 <cmd>` replies with the payload from byte 8,
+`55 FC 04/06` asleep, `A6 FF 01` receiver wake, no `55 10` reply within 650 ms
+treated as asleep) and `daemon/Daemon.cpp`. The same request and reply layout on
+this receiver id already reads in Halo on the [EWEADN X87](#eweadn-x87) and the
+[GANSS GS3075T](#ganss-gs3075t) (level at byte 25 confirmed on both; byte 26 `2`
+charging, `1` full on the cable, `0` on battery on the GS3075T).
+RazDva420/Type84-Configurator @`ce9ae99f` (no licence; the wired Type 84 Magnetic
+Black) documents the same `AA`/`55` framing for its own status read (`AA 11 38 00 00
+00 01 00`); it is cited as corroboration of the framing only.
+
+**Asked only while typing.** caelestia's `Daemon.cpp` polls every 300 s while the
+keyboard is awake so its HID traffic doesn't keep the 2.4 GHz keyboard from entering
+its firmware sleep (default 3 minutes), and stops while it sleeps; a question every
+15 s would keep it awake. Halo uses the same Raw Input activity gate as the ATK,
+MCHOSE K99 and Lofree Hyzen keyboards (key events' device names only, never key
+contents), on the receiver's own keyboard collections (every `0001:0006` collection
+of `0C45:FEFE` with the Type 84 product string; interfaces 0 and 2 on the reporter's).
+The receiver is asked at the first poll after a key is pressed on one of them (or
+while typing in the last 10 s), at most once every 300 s after a reading, and no
+sooner than 30 s after a question that got no reading (and then again only while
+typing). Within 300 s of a reading and while typing, the level is shown live; while
+idle, the last level is shown greyed ("polling paused"). Before the first reading
+after Halo starts there is no level. Unplugging the receiver stops the listener and
+forgets the level. The listener is only started once the receiver has been seen.
+
+**Unverified:** nothing of this has run on a Type 84 in Halo yet, including whether
+this receiver answers GetInfo at all, whether the level matches IO's software, and
+what byte 26 holds beyond zero / non-zero on this keyboard. caelestia also lists the
+wired ids `0C45:80D6` and `0C45:80D9`; they are not read (no reporter's collection
+layout for them).
+
 ### URX Core75 (2.4 GHz)
 
 **Connection:** 2.4 GHz dongle (36B0:3002, "URX Core75 Wireless")

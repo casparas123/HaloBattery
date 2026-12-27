@@ -21,28 +21,42 @@ public sealed record ControllerBatteryReading(int? Level, bool Charging, string 
 // iControl 1.0.5 (kp20.js) and a BTP-KP20 receiver's USB traffic and tested the KP20 on hardware.
 // The KP70 dongle speaks the same request and reply in plain text; BatteryHub has it from a user's
 // measurement on a KP70 (charge state = low nibble of byte 4). Halo has not tested either.
+//
+// KP40E / BTP-KP40E (Kunpeng 40 Elite, 20bc:5195, product "BTP-KP40E XINPUT DONGLE"): source is the
+// owner's own hidapi probe of this receiver in #945; no other project lists the id. Its vendor
+// collection is usage page FF00 (not the 00FF of the KP40D / KP20 / KP70), usage 0003, interface 1.
+// The plain 02 15 request is answered first try with 02 15 <level> 00 <charge> (02 15 4c 00 50 01 00
+// f0 0f ... = 76 % on battery); between replies the receiver streams 02 21 and 02 25 80 80 80 80 state
+// frames, which fail the 15 check. Charge uses the KP40D's exact values, not the KP70's low nibble:
+// 50 = on battery, 51 = charging (the KP40D's on-charger value, not yet seen on a KP40E); any other
+// byte keeps the level with charging unknown, so no stray value claims a charging state.
+// Unverified in Halo.
 public sealed class BeitongBatteryReader(IHidTransport hid)
 {
-    public const ushort Vid = 0x20BC, Pid = 0x515C, Kp20Pid = 0x5128, Kp70Pid = 0x5130;
-    public static bool IsSupported(int pid) => pid is Pid or Kp20Pid or Kp70Pid;
-    public static string? ModelName(int pid) => pid switch { Pid => "BEITONG KP40D", Kp20Pid => "BEITONG KP20", Kp70Pid => "BEITONG KP70", _ => null };
+    public const ushort Vid = 0x20BC, Pid = 0x515C, Kp20Pid = 0x5128, Kp70Pid = 0x5130, Kp40ePid = 0x5195;
+    public static bool IsSupported(int pid) => pid is Pid or Kp20Pid or Kp70Pid or Kp40ePid;
+    public static string? ModelName(int pid) => pid switch { Pid => "BEITONG KP40D", Kp20Pid => "BEITONG KP20", Kp70Pid => "BEITONG KP70", Kp40ePid => "BEITONG KP40E", _ => null };
+    // The KP40E's vendor collection is on page FF00 (owner's enumeration); the KP20 / KP70 use 00FF.
+    private static ushort VendorPage(int pid) => pid == Kp40ePid ? (ushort)0xFF00 : (ushort)0x00FF;
     private static readonly byte[] Nibble = [0x0, 0xA, 0x6, 0xF, 0x1, 0xC, 0x2, 0x9, 0xE, 0x3, 0x7, 0xD, 0x4, 0xB, 0x5, 0x8];
     public static byte Encode(byte x) => (byte)(Nibble[x >> 4] << 4 | ((x & 0x0F) ^ 0x08));
     public static byte Decode(byte x) => (byte)(Array.IndexOf(Nibble, (byte)(x >> 4)) << 4 | ((x & 0x0F) ^ 0x08));
-    /// <summary>The 64-byte status request for a KP20 (scrambled) or KP70 (plain) receiver.</summary>
+    /// <summary>The 64-byte status request for a KP20 (scrambled) or KP70 / KP40E (plain) receiver.</summary>
     public static byte[] RequestFor(int pid) => ControllerHid.Pad([2, pid == Kp20Pid ? Encode(0x15) : (byte)0x15], 64);
-    /// <summary>KP20 / KP70 base-info reply; null for other frames, the KP70 echo of the request
-    /// (all zero after byte 1) or a level above 100. Charging is known only for state 0 or 1.</summary>
+    /// <summary>KP20 / KP70 / KP40E base-info reply; null for other frames (02 21, 02 25 ...), the plain
+    /// echo of the request (all zero after byte 1) or a level above 100. Charging is known only for
+    /// state 0 or 1 (KP20 / KP70) or exactly 50 / 51 (KP40E).</summary>
     public static ControllerBatteryReading? ParseReceiverReply(ReadOnlySpan<byte> frame, int pid)
     {
-        if (pid is not (Kp20Pid or Kp70Pid) || frame.Length < 5 || frame[0] != 2) return null;
-        bool plain = pid == Kp70Pid;
+        if (pid is not (Kp20Pid or Kp70Pid or Kp40ePid) || frame.Length < 5 || frame[0] != 2) return null;
+        bool plain = pid != Kp20Pid;
         byte Dec(byte value) => plain ? value : Decode(value);
         if (Dec(frame[1]) != 0x15) return null;
         if (plain && !frame[2..].ContainsAnyExcept((byte)0)) return null;
         int level = Dec(frame[2]);
         if (level > 100) return null;
         int charge = Dec(frame[4]);
+        if (pid == Kp40ePid) return new(level, charge == 0x51, "", ModelName(pid)!, charge is 0x50 or 0x51);
         if (plain) charge &= 0x0F;
         return new(level, charge == 1, "", ModelName(pid)!, charge is 0 or 1);
     }
@@ -55,8 +69,9 @@ public sealed class BeitongBatteryReader(IHidTransport hid)
     public ControllerBatteryReading? ReadConnected(int pid, List<string> diag)
     {
         if (pid == Pid) return ReadConnected(diag);
-        if (pid is not (Kp20Pid or Kp70Pid)) return null;
-        var cols = hid.Enumerate(Vid).Where(d => d.ProductId == pid && d.UsagePage == 0xFF && d.Usage == 3).ToArray();
+        if (pid is not (Kp20Pid or Kp70Pid or Kp40ePid)) return null;
+        ushort page = VendorPage(pid);
+        var cols = hid.Enumerate(Vid).Where(d => d.ProductId == pid && d.UsagePage == page && d.Usage == 3).ToArray();
         if (cols.Length != 1) { diag.Add($"[Beitong] {pid:x4}: {cols.Length} vendor collection(s): not read"); return null; }
         try
         {

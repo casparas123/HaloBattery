@@ -670,6 +670,7 @@ turned on) asks the connected earbuds for each earbud and the case.
 | [ASUS ROG Raikiri II](protocols.md#asus-rog-raikiri-ii) | 2.4 GHz receiver | Reported | Verified |  |
 | [BEITONG KP20](protocols.md#beitong-kp20-and-kp70) | 2.4 GHz receiver | Reported | Unverified | Ported from BatteryHub; requires a single unambiguous controller. |
 | [BEITONG KP40D](protocols.md#beitong-kp40d) | 2.4 GHz receiver | Reported | Verified | Requires a single unambiguous controller; USB and Bluetooth not covered. |
+| [BEITONG KP40E](protocols.md#beitong-kp40e) | 2.4 GHz receiver | Reported | Unverified | Requires a single unambiguous controller; charging unconfirmed. |
 | [BEITONG KP70](protocols.md#beitong-kp20-and-kp70) | 2.4 GHz receiver | Reported | Unverified | Ported from BatteryHub; requires a single unambiguous controller. |
 | [FlyDigi Apex 5](protocols.md#flydigi-apex-5) | 2.4 GHz receiver or USB | Reported | Unverified | Ported from BatteryHub; 20% steps. |
 | [FlyDigi Vader 5 Pro](protocols.md#flydigi-vader-5-pro) | Vendor HID receiver or USB | Reported | Verified | 20% steps; standalone HID is used only without connected XInput slots. |

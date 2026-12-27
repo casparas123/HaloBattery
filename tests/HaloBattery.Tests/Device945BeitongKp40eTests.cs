@@ -1,0 +1,191 @@
+using HaloBattery.Core.Abstractions;
+using HaloBattery.Core.Providers;
+using HaloBattery.Core.Providers.Vendors.Controllers;
+using HaloBattery.Core.Transport;
+
+namespace HaloBattery.Tests;
+
+// #945: BEITONG KP40E (Kunpeng 40 Elite) receiver 20bc:5195, "BTP-KP40E XINPUT DONGLE". Every frame
+// and the collection list below come from the owner's own hidapi probe of this receiver (Halo not
+// installed): the plain 02 15 request answered 02 15 4c 00 50 01 00 f0 0f ... (76 %, on battery; an
+// earlier run read 4d = 77 %), with 02 21 / 02 25 80 80 80 80 state frames streamed in between.
+// Charging (byte 4 = 51) is the KP40D's on-charger value and has not been seen on a KP40E yet.
+public sealed class Device945BeitongKp40eTests
+{
+    private static byte[] H(string text) => Convert.FromHexString(text.Replace(" ", ""));
+    private static byte[] Frame(string head) { var r = new byte[64]; H(head).CopyTo(r, 0); return r; }
+
+    private sealed class Source(ControllerSnapshot snapshot) : IControllerSnapshotSource
+    { public Task<ControllerSnapshot> ReadAsync(CancellationToken token) => Task.FromResult(snapshot); }
+
+    // One XInput slot that XInput calls wired and full, plus Windows.Gaming.Input's 1000/1000
+    // placeholder for the same identity: what the owner's PC shows for this pad.
+    private static Source OneWiredPad(ushort pid = 0x5195) =>
+        new(new([new(0, true, 1, 0)], [new(0x20BC, pid, "Xbox 360 Controller for Windows", false, "Discharging", 1000, 1000)]));
+
+    private static HidDeviceInfo Col(string path, ushort page, ushort usage, int iface, string manufacturer = "BEITONG", string product = "BTP-KP40E XINPUT DONGLE", ushort pid = 0x5195) =>
+        new(System.Text.Encoding.ASCII.GetBytes(path), 0x20BC, pid, null, 0, manufacturer, product, page, usage, iface);
+
+    // The owner's enumeration of 20bc:5195, in his order.
+    private static HidDeviceInfo[] ReporterLayout() =>
+    [
+        Col("vendor", 0xFF00, 0x0003, 1),
+        Col("mouse", 0x0001, 0x0002, 1),
+        Col("keyboard", 0x0001, 0x0006, 1),
+        Col("gamepad", 0x0001, 0x0005, 0, "Microsoft", "Controller (BTP-KP40E XINPUT DONGLE)"),
+    ];
+
+    private static readonly byte[] Reply76 = Frame("02 15 4c 00 50 01 00 f0 0f");
+    private static readonly byte[] State21 = Frame("02 21");
+    private static readonly byte[] State25 = Frame("02 25 80 80 80 80");
+
+    private static async Task<(DeviceStatus Status, ScriptedHidTransport Hid, ScriptedHidDevice Device)> Poll(byte[][] replies, HidDeviceInfo[]? layout = null, ushort pid = 0x5195)
+    {
+        var clock = new ReceiverClock();
+        var hid = new ScriptedHidTransport(layout ?? ReporterLayout()) { Clock = clock };
+        var device = new ScriptedHidDevice([[], .. replies]);   // the first empty read ends the drain
+        hid.Next.Enqueue(device);
+        var status = Assert.Single(await new ControllerProvider(OneWiredPad(pid), hid, clock).PollAsync());
+        return (status, hid, device);
+    }
+
+    [Fact]
+    public async Task ReportersEnumerationAndFramesRead76PercentOnBattery()
+    {
+        var (status, hid, device) = await Poll([State21, State25, State21, Reply76]);
+        Assert.Equal(("BEITONG KP40E", (int?)76, false, true), (status.Name, status.Level, status.Charging, status.ChargingKnown));
+        Assert.Equal(new[] { "vendor" }, hid.Opened);
+        var write = Assert.Single(device.Writes);
+        Assert.Equal(64, write.Length);
+        Assert.Equal(new byte[] { 0x02, 0x15 }, write[..2]);
+        Assert.All(write[2..], b => Assert.Equal(0, b));
+        Assert.Equal(1, device.Closed);
+    }
+
+    [Fact]
+    public async Task TheEarlierRunsLevelAndTheChargerValueAreRead()
+    {
+        var (earlier, _, _) = await Poll([State25, Frame("02 15 4d 00 50 01 00 f0 0f")]);
+        Assert.Equal(("BEITONG KP40E", (int?)77, false, true), (earlier.Name, earlier.Level, earlier.Charging, earlier.ChargingKnown));
+        var (charger, _, _) = await Poll([State21, State25, Frame("02 15 4c 00 51 01 00 f0 0f")]);
+        Assert.Equal(("BEITONG KP40E", (int?)76, true, true), (charger.Name, charger.Level, charger.Charging, charger.ChargingKnown));
+    }
+
+    [Theory]
+    [InlineData(0x50, false, true)]
+    [InlineData(0x51, true, true)]
+    [InlineData(0x52, false, false)]   // not a known KP40D/KP40E value: level kept, charging unknown
+    [InlineData(0x00, false, false)]   // the KP70 nibble rule would call this "on battery"
+    [InlineData(0x01, false, false)]   // ... and this "charging"
+    [InlineData(0x41, false, false)]   // low nibble 1, high nibble wrong
+    [InlineData(0xFF, false, false)]
+    public void OnlyTheExactKp40dChargeValuesSetTheChargingState(int charge, bool charging, bool known)
+    {
+        var frame = Frame("02 15 4c 00"); frame[4] = (byte)charge;
+        var got = BeitongBatteryReader.ParseReceiverReply(frame, 0x5195)!;
+        Assert.Equal((76, charging, known, "BEITONG KP40E"), (got.Level, got.Charging, got.ChargingKnown, got.Name));
+    }
+
+    [Fact]
+    public void LevelAbove100AndTheAllZeroEchoAreNotReadings()
+    {
+        Assert.Null(BeitongBatteryReader.ParseReceiverReply(Frame("02 15 65 00 50"), 0x5195));
+        Assert.Equal(100, BeitongBatteryReader.ParseReceiverReply(Frame("02 15 64 00 50"), 0x5195)!.Level);
+        Assert.Null(BeitongBatteryReader.ParseReceiverReply(Frame("02 15"), 0x5195));
+        Assert.Equal(0, BeitongBatteryReader.ParseReceiverReply(Frame("02 15 00 00 50"), 0x5195)!.Level);
+    }
+
+    [Fact]
+    public async Task ALevelAbove100IsSkippedAndTheEchoIsSkipped()
+    {
+        var (rejected, _, _) = await Poll([Frame("02 15 65 00 50 01 00 f0 0f")]);
+        Assert.Null(rejected.Level);
+        var (afterEcho, _, device) = await Poll([Frame("02 15"), State25, Reply76]);
+        Assert.Equal(76, afterEcho.Level);
+        Assert.Single(device.Writes);
+    }
+
+    [Theory]
+    [InlineData("02 25 80 80 80 80")]   // the owner's streamed state frame
+    [InlineData("02 21")]                // the owner's other state frame
+    [InlineData("02 25 40 40 40 40")]   // a state frame whose byte 2 would be a plausible 64 %
+    [InlineData("02 21 4c 00 50")]       // a level-shaped frame with the wrong command byte
+    [InlineData("03 15 4c 00 50")]       // wrong report id
+    public void FramesOtherThanThe0215ReplyAreNeverReadings(string head) =>
+        Assert.Null(BeitongBatteryReader.ParseReceiverReply(Frame(head), 0x5195));
+
+    [Fact]
+    public async Task AStateFrameShapedLikeALevelIsSkippedUntilThe0215Reply()
+    {
+        var (status, _, _) = await Poll([Frame("02 25 40 40 40 40"), Frame("02 21 30 00 50"), Reply76]);
+        Assert.Equal(("BEITONG KP40E", (int?)76), (status.Name, status.Level));
+    }
+
+    [Fact]
+    public async Task TwoFf00VendorCollectionsAreNotRead()
+    {
+        var (status, hid, _) = await Poll([Reply76], [.. ReporterLayout(), Col("vendor2", 0xFF00, 0x0003, 1)]);
+        Assert.Null(status.Level);
+        Assert.Empty(hid.Opened);
+    }
+
+    [Fact]
+    public async Task OnlyTheFf00Usage3CollectionIsOpened()
+    {
+        // Near misses listed first: the KP20 / KP70 page (00FF:0003) and FF00 with another usage.
+        HidDeviceInfo[] layout = [Col("kp70page", 0x00FF, 0x0003, 1), Col("ff00usage1", 0xFF00, 0x0001, 1), .. ReporterLayout()];
+        var (status, hid, _) = await Poll([Reply76], layout);
+        Assert.Equal(76, status.Level);
+        Assert.Equal(new[] { "vendor" }, hid.Opened);
+        var (none, onlyNearMiss, _) = await Poll([Reply76], [Col("kp70page", 0x00FF, 0x0003, 1), Col("gamepad", 0x0001, 0x0005, 0)]);
+        Assert.Null(none.Level);
+        Assert.Empty(onlyNearMiss.Opened);
+    }
+
+    [Fact]
+    public void Kp40eIdentity()
+    {
+        Assert.True(BeitongBatteryReader.IsSupported(0x5195));
+        Assert.False(BeitongBatteryReader.IsSupported(0x5196));
+        Assert.Equal("BEITONG KP40E", BeitongBatteryReader.ModelName(0x5195));
+        var request = BeitongBatteryReader.RequestFor(0x5195);
+        Assert.Equal(64, request.Length);
+        Assert.Equal(new byte[] { 0x02, 0x15 }, request[..2]);
+        Assert.All(request[2..], b => Assert.Equal(0, b));
+    }
+
+    [Fact]
+    public async Task Kp40dKp20AndKp70AreUnaffected()
+    {
+        Assert.Equal("BEITONG KP40D", BeitongBatteryReader.ModelName(0x515C));
+        Assert.Equal("BEITONG KP20", BeitongBatteryReader.ModelName(0x5128));
+        Assert.Equal("BEITONG KP70", BeitongBatteryReader.ModelName(0x5130));
+        Assert.True(BeitongBatteryReader.IsSupported(0x515C) && BeitongBatteryReader.IsSupported(0x5128) && BeitongBatteryReader.IsSupported(0x5130));
+        Assert.Equal(new byte[] { 0x02, 0xAD }, BeitongBatteryReader.RequestFor(0x5128)[..2]);
+        Assert.Equal(new byte[] { 0x02, 0x15 }, BeitongBatteryReader.RequestFor(0x5130)[..2]);
+
+        // KP70 keeps its low-nibble rule: 00 = on battery (known), 01 = charging, 51 = charging.
+        var kp70Zero = BeitongBatteryReader.ParseReceiverReply(Frame("02 15 4c 00 00"), 0x5130)!;
+        Assert.Equal((76, false, true, "BEITONG KP70"), (kp70Zero.Level, kp70Zero.Charging, kp70Zero.ChargingKnown, kp70Zero.Name));
+        var kp70One = BeitongBatteryReader.ParseReceiverReply(Frame("02 15 4c 00 01"), 0x5130)!;
+        Assert.Equal((true, true), (kp70One.Charging, kp70One.ChargingKnown));
+        var kp70Fifty = BeitongBatteryReader.ParseReceiverReply(Reply76, 0x5130)!;
+        Assert.Equal((76, false, true), (kp70Fifty.Level, kp70Fifty.Charging, kp70Fifty.ChargingKnown));
+
+        // KP20 still needs its cipher; the KP40E's plain reply means nothing to it.
+        Assert.Null(BeitongBatteryReader.ParseReceiverReply(Reply76, 0x5128));
+        // The KP40D has its own 64-byte parser and path; the receiver-reply parser does not take it.
+        Assert.Null(BeitongBatteryReader.ParseReceiverReply(Reply76, 0x515C));
+        var kp40d = BeitongBatteryReader.ParseReply(Reply76)!;
+        Assert.Equal((76, false, "BEITONG KP40D"), (kp40d.Level, kp40d.Charging, kp40d.Name));
+        Assert.Null(BeitongBatteryReader.ParseReply(Frame("02 15 4c 00 52")));
+
+        // The KP70 still requires its 00FF page: the KP40E's FF00 page is not opened for it.
+        var (kp70, hid, _) = await Poll([Reply76], [Col("vendor", 0xFF00, 0x0003, 1, pid: 0x5130), Col("gamepad", 0x0001, 0x0005, 0, pid: 0x5130)], 0x5130);
+        Assert.Null(kp70.Level);
+        Assert.Empty(hid.Opened);
+        var (kp70Read, hid2, _) = await Poll([Reply76], [Col("vendor", 0x00FF, 0x0003, 1, pid: 0x5130)], 0x5130);
+        Assert.Equal(("BEITONG KP70", (int?)76), (kp70Read.Name, kp70Read.Level));
+        Assert.Equal(new[] { "vendor" }, hid2.Opened);
+    }
+}

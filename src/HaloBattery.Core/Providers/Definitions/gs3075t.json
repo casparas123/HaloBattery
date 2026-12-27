@@ -4,7 +4,8 @@
   "sources": [
     "providers/gs3075t.py: request, write_frame, parse_reply, Gs3075tProvider; reporter USB exchange and charge-state measurements in HaloBattery issue #379.",
     "tests/test_device_379_gs3075t.py: exact report-id prefix, product gate, one-write policy and charge states; docs/protocols.md: GANSS GS3075T.",
-    "#726 weikav:fef9: WEIKAV NUT75 on the SONiX receiver 0C45:FEF9 (the NUT65 V2 and MOX65 share it in WEIKAV's driver but their product strings are unknown, so they are not claimed), read with the same AJAZZ GET_DEVICE_INFO first packet (AA 10 18, level byte 25, charge byte 26) as WEIKAV's own web driver (weikav.driveall.cn) per battery-hub/battery-hub src/main/hid/drivers/table.js at 380f3ff5 (issue #364; SONIX_INFO_STEPS: charging only when byte 26 is 1); protocol reference only. Its own weikav_status exchange and weikav_reply parser keep that rule (byte 26 == 2 is not charging) without changing the GS3075T's 1-or-2 rule."
+    "#726 weikav:fef9: WEIKAV NUT75 on the SONiX receiver 0C45:FEF9 (the NUT65 V2 and MOX65 share it in WEIKAV's driver but their product strings are unknown, so they are not claimed), read with the same AJAZZ GET_DEVICE_INFO first packet (AA 10 18, level byte 25, charge byte 26) as WEIKAV's own web driver (weikav.driveall.cn) per battery-hub/battery-hub src/main/hid/drivers/table.js at 380f3ff5 (issue #364; SONIX_INFO_STEPS: charging only when byte 26 is 1); protocol reference only. Its own weikav_status exchange and weikav_reply parser keep that rule (byte 26 == 2 is not charging) without changing the GS3075T's 1-or-2 rule.",
+    "#944 weikav:vega108: WEIKAV VEGA108 on the same SONiX receiver 0C45:FEF9 (product 'VEGA108 2.4G', manufacturer HFD, the NUT75's interface layout), asked with exactly the NUT75's weikav_status exchange and weikav_reply parser under its own key, so a NUT75 and a VEGA108 never share one icon or history. Facts only: WEIKAV's web-driver config for the VEGA108 2.4G (junclj/WEIKAV-VEGA108-Drivers VEGA108-2.4G.json at 06e621e9: vendorId 3141, productId 65273, supplierName weikav) puts it in the NUT75's driver family, and that repo's vega_device.py opens FF60:0061 and reads device info with command 0x10 in AA/55 frames; BigTiger12688/BatteryHub device-library/rules/0C45-FEF9.json at 05784d02 and krisgfx9/Wireless-Device-Battery-Monitor src/drivers/sonix.cpp at bfb0acf6 list the VEGA108 on 0C45:FEF9 with the same AA 10 18 read (level byte 25, charging byte 26 == 1). Unverified in Halo."
   ],
   "vendorIds": [
     3141
@@ -47,6 +48,30 @@
             "page": 65376,
             "usage": 97,
             "productContains": "NUT75",
+            "productIgnoreCase": true,
+            "trimProduct": true
+          }
+        }
+      ],
+      "kind": "keyboard",
+      "order": "enumeration",
+      "selection": "all",
+      "emitAll": true,
+      "deduplicatePaths": true,
+      "productAfterDedup": true
+    },
+    {
+      "key": "weikav:vega108",
+      "name": "WEIKAV VEGA108",
+      "bindings": [
+        {
+          "pid": 65273,
+          "name": "WEIKAV VEGA108",
+          "exchange": "weikav_status",
+          "filter": {
+            "page": 65376,
+            "usage": 97,
+            "productContains": "VEGA108",
             "productIgnoreCase": true,
             "trimProduct": true
           }

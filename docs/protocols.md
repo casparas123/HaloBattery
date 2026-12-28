@@ -1084,6 +1084,59 @@ unchanged by it, but the shared generic HID reader and the HID transport it runs
 picked up those releases' changes, and a test now pins that the MCHOSE, AULA F108 Pro
 and Lofree readers on `05AC:024F` never open a GS3104T-PRO collection.
 
+### ZORNHER ZH870
+
+**Connection:** 2.4 GHz receiver `05AC:024F` (Apple's vendor id, reused by the
+Sonix receiver), product string `ZH870 2.4G Wireless Receiver`, vendor collection
+`FF60:0061` on interface 3. The manufacturer string is the localized Windows
+placeholder ("(Standard system devices)") and is never matched. The receiver's
+other collections are the keyboard (`0001:0006` on interfaces 0 and 2), mouse,
+consumer and system controls, `FFFF:0001`, and the notification collection
+`FF59:0061` on interface 4, which is never written.
+
+**Product gate:** only a receiver whose product string contains `ZH870`
+(case-insensitive, trimmed) is asked, and only on its interface-3 `FF60:0061`
+collection. The same id is read for the GANSS GS3104T-PRO, AULA F108 Pro, Lofree
+Flow Lite84 (its reader requires exactly `2.4G Wireless Receiver`, which is part
+of the ZH870's string) and MCHOSE K87 / K99; tests pin that none of them opens a
+ZH870 collection and that the ZH870 reader opens none of theirs, nor a generic
+`2.4G Dongle` receiver.
+
+**Exchange:** the [GS3104T-PRO](#ganss-gs3104t-pro)'s device-info read, byte for
+byte: output report `00 AA 10 18` + zeros (33 bytes with report id 0), then 32-byte
+input reads of 100 ms each for up to 750 ms. The reply `55 10 ...` (at byte 0, or
+byte 1 after a leading report id) has the level at byte 25 (1-100) and the charge
+byte at 26. Charging follows the GS3104T rule (`01`/`02` on the cable, `00` on
+battery) and is unconfirmed on this model; any other charge value is shown as
+charging unknown rather than "not charging". Each question and reply is written to
+Diagnostics as `[zornher_zh870] sent ...`, `[zornher_zh870] reply ...` and
+`[zornher_zh870] read: N%` (or `no reply of the expected shape within 750 ms`).
+Halo reads it with its own reader (`ZornherZh870Provider`, Settings toggle
+"ZORNHER ZH870 keyboards"), not the GS3104T-PRO's JSON definition, because that
+generic reader has no typing gate.
+
+**Typing gate:** the answer comes from the keyboard itself, so asking can keep it
+awake. As for the MCHOSE K99 V3, Halo asks only within 10 s of a key on that
+receiver's own keyboard collection (Windows Raw Input names the keyboard, never
+what was typed), then not again for 300 s after an answer, or 30 s after a miss.
+Meanwhile, and while nobody types, the icon keeps the last level as a paused
+reading that never counts as a fresh one. With two ZH870 receivers, each is paired
+with its own keyboard collections through the USB device they belong to and gets
+its own icon; a receiver Windows can't place is not asked.
+
+**Sources:** the reporter's Diagnostics in
+[#947](https://github.com/HeyOkay/HaloBattery/issues/947) (Halo 2.1.1: the layout
+above; no reader claimed it). myfinder-device-battery (wushuai0802, AGPL-3.0; facts
+only, no code), `engine/providers/aula_keyboard.py` and its CHANGELOG: the sibling
+ZORNHER ZH980 on the same id (`2.4G Dongle`, ZUOHE web driver) has an interface-3
+`FF60:0061` 33-byte collection next to an interface-4 65-byte one and answers
+GET_DEVICE_INFO `AA 10 18 00` with the level at reply byte 25; it is marked there as
+awaiting hardware verification. ZUOHE's web driver (zuohe.driveall.cn) shows a
+battery level and charge state for its 2.4 GHz keyboards; its protocol sits in a
+compiled library, so the exact command is not confirmed from it.
+
+**Unverified in Halo:** no ZORNHER keyboard has answered this request in Halo yet.
+
 ### WEIKAV NUT75
 
 **Connection:** 2.4 GHz receiver (`0C45:FEF9`, product `NUT75 2.4G`, manufacturer `HFD`), interface 3, usage `FF60:0061`

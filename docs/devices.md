@@ -528,6 +528,7 @@ turned on) asks the connected earbuds for each earbud and the case.
 | [WEIKAV Lucky65 V2](protocols.md#sonix-keyboard-dongles) | 2.4 GHz receiver | Not reported | Unverified | Battery level only, in 2.4 GHz mode. |
 | [WEIKAV MAX102](protocols.md#sonix-keyboard-dongles) | 2.4 GHz receiver | Not reported | Unverified | Battery level only, in 2.4 GHz mode. |
 | [WEIKAV NUT75](protocols.md#weikav-nut75) | 2.4 GHz receiver | Reported | Partial | Level confirmed; charging unconfirmed. |
+| [ZORNHER ZH870](protocols.md#zornher-zh870) | 2.4 GHz receiver | Reported | Unverified | Asked only after you type on it; charging unconfirmed. |
 
 ## Headsets & Audio
 

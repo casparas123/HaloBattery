@@ -398,7 +398,26 @@ The reply keeps the first three bytes and sets access_res in bit 4 of byte 3; by
 
 **Connection:** EC-CW receiver `04A5:8006` or cable `04A5:8005`; DW receiver `04A5:800A`; U2 receiver `04A5:8008`.
 
-Two read-only battery protocols. The EC-CW receiver/cable takes an unnumbered 3-byte request `00 A5 03`; the reply is millivolts (little endian) then the percentage, and zero volts means the mouse is not linked. The DW/U2 path uses command report `0x08 B4 15` on usage page `FF03` and reply report `0x09` on `FF04`, with millivolts in bytes 1-2 times 10 and byte 4 `0xC8`. Charging is inferred from the voltage trend, as in the MIT zowie-battery-tray; ZOWIE has no charging contact over USB. From yleshchuk/zowie-battery and IgnacioBarb/zowie-battery-tray. **Unverified in this app.**
+Two read-only battery protocols. The EC-CW receiver/cable takes an unnumbered 3-byte request `00 A5 03`; the reply is millivolts (little endian) then the percentage, and zero volts means the mouse is not linked. The DW/U2 path uses command report `0x08 B4 15` on usage page `FF03` and reply report `0x09` on `FF04`, with millivolts in bytes 1-2 times 10 and byte 4 `0xC8`. From yleshchuk/zowie-battery and IgnacioBarb/zowie-battery-tray. **Unverified in this app.**
+
+Neither protocol has a charging flag, so charging is handled per connection:
+
+- **EC-CW cable (`8005`):** shown as charging while it answers.
+- **DW and U2 receivers:** inferred from the voltage trend, as in the MIT zowie-battery-tray. The first value counts as charging only at 4250 mV or more; after that, a rise of 50 mV over the lowest value is charging at once, and a value 20 mV or more below the peak ends it.
+- **EC-CW receiver (`8006`, the charging stand):** also inferred from the voltage, with a hold against brief bumps. The rule is described below.
+
+#### EC-CW receiver charging
+
+The reply's fourth byte was always `EC` in the reporter's files, on and off the stand, so it is not a charging flag. The receiver also hands back a cached value: in the reporter's test it changed only every 1-9 minutes, the first time about 5-6 minutes after the mouse went on the stand (3935 mV, then 3994, 4026, 4122, 4149, 4184, 4191 and 4194 mV over about half an hour).
+
+- The first value after Halo starts (or after a reset) is never charging. The DW rule's 4250 mV start is above the EC-CW's range.
+- A rise of 50 mV or more above the lowest value seen counts as charging once it has held for 120 s (monotonic clock), or at once when a later value is higher still. The hold ignores brief bumps off the stand: the reporter once saw 70 -> 75 -> 70 % within about 80 s.
+- Charging ends at the first value 20 mV or more below the peak, as on the DW path.
+- The trend belongs to one physical receiver. It starts over when a successful device scan doesn't list the receiver, when the receiver's HID path changes, and when it replies 0 mV (mouse not linked). A failed scan keeps it.
+
+Expected behaviour: because of the cached value, charging shows about 5-10 minutes after the mouse goes on the stand, and it stays until the first lower value after the mouse leaves. How fast the voltage falls after leaving the stand was not measured. A mouse that is already on the stand when Halo starts shows charging only after a further rise, possibly never if it is already full. Until a rise is confirmed, "not charging" is an inference, so a false "not charging" is possible right after start. While the mouse charges, the level reads high because the receiver derives it from the charging voltage (60 -> 100 % in about 25 minutes in the reporter's test); Halo keeps the level mapping as it is. Diagnostics add the trend to the `[zowie:8006]` line, for example `trough=3935 peak=- rise=3994 held 60 s of 120`.
+
+Sources: the reporter's Diagnostics files and once-a-minute log of the same `00 A5 03` request on issue #916 ([comment](https://github.com/HeyOkay/HaloBattery/issues/916#issuecomment-8133770688)). **Unverified in Halo.**
 
 ### Razer Barracuda Pro (2.4 GHz)
 

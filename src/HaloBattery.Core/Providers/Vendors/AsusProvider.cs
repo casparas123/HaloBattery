@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using HaloBattery.Core.Abstractions;
 using HaloBattery.Core.Providers.Generic;
+using HaloBattery.Core.Providers.Vendors.Shared;
 using HaloBattery.Core.Transport;
 
 namespace HaloBattery.Core.Providers.Vendors;
@@ -19,6 +20,7 @@ public sealed partial class AsusProvider : IDeviceProvider
     private readonly IGenericHidReportCaps? reportCaps;
     private readonly bool nativeWriteErrorsAsNegative;
     private readonly AsusObservationHooks? observationHooks;
+    private readonly Func<double> monotonic;
     private readonly SemaphoreSlim pollGate = new(1, 1);
     private readonly List<string> diagnostics = [];
     private readonly Dictionary<string, bool> settled = new(StringComparer.Ordinal);
@@ -31,6 +33,7 @@ public sealed partial class AsusProvider : IDeviceProvider
         this.reportCaps = reportCaps ?? (transport is HidApiNative or HidEnumerationCache ? new GenericWindowsReportCaps() : null);
         this.nativeWriteErrorsAsNegative = nativeWriteErrorsAsNegative ?? transport is HidApiNative;
         this.observationHooks = observationHooks;
+        monotonic = ProviderMonotonic.Resolve(null, this.clock);
     }
     public IReadOnlyDictionary<string, bool> SnapshotSettled() => new Dictionary<string, bool>(settled, StringComparer.Ordinal);
     private static bool IsIo(Exception e) => e is IOException or ArgumentException or Win32Exception;
@@ -217,6 +220,8 @@ public sealed partial class AsusProvider : IDeviceProvider
             }
             output.Add(new(key, headsetName, level, charging ?? false, true, Name, Kind: "headset", ChargingKnown: charging.HasValue));
         }
+        // The ROG Delta S Wireless receiver (#963): its FF00:0001 collection only (AsusProvider.DeltaS.cs).
+        PollDeltaS(infos, output, token);
         token.ThrowIfCancellationRequested(); return output;
     }
 }

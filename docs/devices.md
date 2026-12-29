@@ -542,6 +542,7 @@ turned on) asks the connected earbuds for each earbud and the case.
 | [Astro A50 Gen 5](protocols.md#astro-a50-gen-5-logitech-046d0b1c) | Base station | Reported | Unverified |  |
 | [ASTRO A50 X](protocols.md#astro-a50-x) | Base station | Reported | Verified | Level and charging on the dock confirmed. |
 | [ASUS ROG Delta II](protocols.md#asus-rog-delta-ii) | 2.4 GHz receiver | Reported | Partial | Level and charging confirmed on the standard receiver; the Phantom Blade Zero edition is unverified. |
+| [ASUS ROG Delta S Wireless](protocols.md#asus-rog-delta-s-wireless) | 2.4 GHz receiver | Not reported | Unverified | Level only; the headset doesn't report charging. |
 | [ASUS ROG Pelta](protocols.md#asus-rog-pelta) | 2.4 GHz receiver | Reported | Verified |  |
 | [ASUS ROG Strix Go 2.4](protocols.md#asus-rog-strix-go-24) | 2.4 GHz receiver or USB | Varies | Verified | Approximate voltage-derived level. |
 | [ASUS TUF Gaming H3 Wireless](protocols.md#asus-tuf-gaming-h3-wireless) | 2.4 GHz receiver | Reported | Verified | Coarse voltage-derived level. |

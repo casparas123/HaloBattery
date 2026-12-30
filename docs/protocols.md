@@ -5746,6 +5746,82 @@ definition's provenance. Shared AULA branding or a copied USB ID does not
 authorize another model's request: F108 Pro, Flow Lite84 and Compx keyboard
 variants have their own guarded readers.
 
+### AULA F87 Pro V2D
+
+**Connection:** the Sonix 2.4 GHz receiver `0C45:FEFE` with the product string
+`AULA F87ProV2D Dongle`. It is not the [F87 Pro V2C](#aula-keyboards) receiver
+(`0C45:FEFC`, `FF80:0001`). Three other owners' auto-filed dumps of this dongle
+(ferloom/Wireless-Device-Battery-Monitor#943, krisgfx9/Wireless-Device-Battery-Monitor#1365,
+fuyue521/Wireless-Device-Battery-Monitor-CN#597), all identical, show the usual
+Sonix layout: keyboard `0001:0006` (9-byte input) on interface 0, mouse
+`0001:0002` on interface 1, consumer `000C:0001`, system `0001:0080`, a second
+keyboard `0001:0006`, `0001:000E` and `FFFF:0001` on interface 2, the vendor
+collection `FF60:0061` (33-byte input and output reports) on interface 3 and the
+notification collection `FF59:0061` (65/65) on interface 4, which is never opened.
+
+**Product gate:** `0C45:FEFE` is shipped by many brands, each answering its own
+query: Halo already reads the GANSS GS3075T (`GS3075T`), the EWEADN X87
+(exactly `2.4G Dongle`), the ATTACKSHARK X66 and the AJAZZ AK980 on it. So only a
+receiver whose product string equals `AULA F87ProV2D Dongle` (trimmed, any case)
+is asked, and only on its interface-3 `FF60:0061` collection; tests pin that this
+reader opens none of the other receivers (nor an empty product string) and that
+none of their readers, nor the V2C's `aula.json`, opens an F87 Pro V2D collection.
+
+**Exchange:** the Huafenda device-info read Halo already sends the
+[GS3104T-PRO](#ganss-gs3104t-pro), byte for byte: output report `00 AA 10 18 00`
++ 28 zeros (33 bytes with report id 0), then 32-byte input reads of 100 ms each
+for up to 750 ms. Only a reply that echoes `55 10 18 00 00` (at byte 0, or byte 1
+after a leading report id, at least 26 bytes from there) counts: the vendor app
+also polls page `0x18` and a stale reply can differ only in an echoed byte, so a
+reply with another echo is skipped and the read goes on within the same budget.
+The level is byte 25 (0-100). One write per question, never re-sent after
+silence. Each question and reply is written to Diagnostics as
+`[aula_f87prov2d] sent ...`, `[aula_f87prov2d] reply ...` and
+`[aula_f87prov2d] read: N% (no charging field)` (or
+`no reply of the expected shape within 750 ms`), after a
+`[AULA F87 Pro V2D] 0c45:fefe "AULA F87ProV2D Dongle" (aula:f87prov2d): ...`
+line. Halo reads it with its own reader (`AulaF87ProV2DProvider`, key
+`aula:f87prov2d`, Settings toggle "AULA F87 Pro V2D keyboards").
+
+**Level only:** neither source found a charging field in this reply. Byte 24 is
+not a charging flag, and byte 26 (the charge byte on the GS3075T and GS3104T-PRO)
+is never read on this model, so Halo shows charging as unknown.
+
+**Capture:** the contributor capture in X-Battery's tests,
+`55 10 18 00 00 00 00 00 00 00 00 12 a6 38 11 27 66 01 00 00 66 01 00 00 02 30 00
+00 00 00 00 00`, reads 48 % (`0x30` at byte 25; byte 24 is `02`). Halo's tests
+replay it through a full poll.
+
+**Typing gate:** the answer comes from the keyboard itself, so asking can keep it
+awake. As for the MCHOSE K99 V3, Halo asks only within 10 s of a key on that
+receiver's own keyboard collections (Windows Raw Input names the keyboard, never
+what was typed), then not again for 300 s after an answer, or 30 s after a miss.
+Meanwhile, and while nobody types, the icon keeps the last level as a paused
+reading that never counts as a fresh one; a missed answer keeps it greyed. With
+two F87 Pro V2D receivers, each is paired with its own keyboard collections
+through the USB device they belong to and gets its own icon; a receiver Windows
+can't place is not asked.
+
+**Sources (facts only, no code):** youmikk/X-Battery (GPL-3.0)
+`src/backends/aula_hfd.rs` @ `a6396a811d539013a1fc4c4d0b91f66b8266714c`: the exact
+product string, interface 3, `FF60:0061` with 33/33-byte reports, the request,
+the five-byte echo, the level at byte 25 (at most 100), no charging, and the
+capture above. wushuai0802/myfinder-device-battery (AGPL-3.0)
+`engine/providers/aula_keyboard.py` @ `715f2c6495e1f9a58a7e4eea782b29312acbc5c7`:
+the same product string and exchange, taken from the vendor app's USB traffic
+(USBPcap) and that project's own hardware, the echoed bytes compared because the
+vendor app also polls page `0x18`, battery only. It also notes that an idle
+F87ProV2 sometimes accepts the write but never answers and repeats the question
+once; Halo doesn't (untested here: the typing gate means the keyboard is awake
+when asked). JKWTCN/BatteryMonitor (MIT) lists this keyboard and dongle as
+verified but sends a different multi-packet sequence, which Halo doesn't use.
+krisgfx9's BatteryHub `sonix.cpp` (@ `c46ba832`) also reads `0C45:FEFE` with an
+`AA 10` device-info request; a lead only. Reported in
+[#971](https://github.com/HeyOkay/HaloBattery/issues/971) (Halo 2.1.1, no battery
+shown, no Diagnostics file).
+
+**Unverified in this app:** no F87 Pro V2D has answered Halo yet.
+
 ### Turtle Beach enabled headsets
 
 [`TurtleBeachProvider.Tables.cs`](../src/HaloBattery.Core/Providers/Vendors/TurtleBeachProvider.Tables.cs)

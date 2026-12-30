@@ -63,7 +63,7 @@ named in Diagnostics; it is not saved or uploaded.
 
 A few keyboards are asked for their battery only after you type on them, because every question
 counts as activity for the keyboard and would keep it awake: the Lofree Hyzen, the ATK, VGN and VXE
-keyboards on the 2.4 GHz receiver read by the ATK reader, and the MCHOSE K99. While such a receiver
+keyboards on the 2.4 GHz receiver read by the ATK reader, the MCHOSE K99 and the AULA F87 Pro V2D. While such a receiver
 is plugged in and its device type is on, Halo registers with Windows' Raw Input for keyboard events.
 For each event it reads only the event header (which keyboard sent it) and that keyboard's device
 name, compares the name with the collections of the receiver being watched, and keeps the time of
@@ -75,7 +75,7 @@ keyboard has gone to sleep (#943).
 
 Listening stops when the receiver is unplugged (its device names and last typing are forgotten), when
 its type is turned off in Settings (the Lofree Hyzen also forgets its last level then) and when Halo
-exits. For the ATK and MCHOSE keyboards it also stops while the PC sleeps and while the ATK keyboard
+exits. For the ATK, MCHOSE and AULA F87 Pro V2D keyboards it also stops while the PC sleeps and while the ATK keyboard
 is on its cable.
 
 Exit HaloBattery before manually removing its local data. Removing settings or

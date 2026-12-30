@@ -431,6 +431,7 @@ turned on) asks the connected earbuds for each earbud and the case.
 | [AULA F75](protocols.md#pulsar-x2-v2-mini-pulsar-x2-crazylight-mini-atk-vxe-r1-se-vxe-r1-pro-max) | Compatible Compx receiver | Reported | Unverified | Only the compatible receiver variant is read. |
 | [AULA F87 Pro](protocols.md#mchose-g75-pro-or-aula-f99-pro) | 2.4 GHz receiver | Reported | Verified | Shown as Compx 2.4 GHz keyboard. |
 | [AULA F87 Pro V2C](protocols.md#aula-keyboards) | 2.4 GHz receiver | Reported | Verified | Charging unconfirmed. |
+| [AULA F87 Pro V2D](protocols.md#aula-f87-pro-v2d) | 2.4 GHz receiver | Not reported | Unverified | Asked only after you type on it. |
 | [AULA F99 Pro](protocols.md#mchose-g75-pro-or-aula-f99-pro) | 2.4 GHz receiver | Reported | Verified | Shown as Compx 2.4 GHz keyboard; charging unconfirmed. |
 | [AULA HERO 68 Air](protocols.md#aula-hero-68-air) | 2.4 GHz receiver | Reported | Unverified |  |
 | [AULA HERO 68 XS](protocols.md#aula-hero-68-air) | USB cable | Reported | Unverified |  |

@@ -9,7 +9,11 @@ namespace HaloBattery.Tests;
 // come from the owner's own hidapi probes of this receiver: the plain 02 15 request answered
 // 02 15 4c 00 50 01 00 f0 0f ... (76 %, on battery; an earlier run read 4d = 77 %), later
 // 02 15 5d 00 50 01 00 90 06 08 ... (93 %), 02 15 60 00 50 (96 %) and 02 15 5f 00 50 (95 %), with
-// 02 21 / 02 25 80 80 80 80 state frames streamed in between. The collection list is Halo's own
+// 02 21 / 02 25 80 80 80 80 state frames streamed in between. On a wall adapter the 2.4 GHz link
+// stays up on 20bc:5195 and it answered 02 15 64 00 51 01 00 90 06 08 ... (100 %, charging), 20 s
+// later 02 15 64 00 51 01 01 90 06 08 ..., and unplugged 02 15 5f 00 50 01 00 90 06 08 ... (95 %); while
+// charging it also interleaved 02 55 01 00 02 01 ..., 02 18 01 00 02 01 ... and 02 21 00 10 70 ...
+// (meaning unknown, skipped like every frame that isn't 02 15). The collection list is Halo's own
 // enumeration from test build 1's Diagnostics: the vendor collection is 00ff:0003 (the issue body's
 // "ff00:0003" had the page bytes swapped, so test build 1 looked on the wrong page and read nothing).
 // With the USB cable in, 20bc:5195 disappears and the pad enumerates as its own wired id 20bc:5194
@@ -140,6 +144,9 @@ public sealed class Device945BeitongKp40eTests
     [InlineData("02 25 40 40 40 40")]   // a state frame whose byte 2 would be a plausible 64 %
     [InlineData("02 21 4c 00 50")]       // a level-shaped frame with the wrong command byte
     [InlineData("03 15 4c 00 50")]       // wrong report id
+    [InlineData("02 55 01 00 02 01")]    // interleaved while charging on the receiver, meaning unknown
+    [InlineData("02 18 01 00 02 01")]    // ditto
+    [InlineData("02 21 00 10 70")]       // ditto
     public void FramesOtherThanThe0215ReplyAreNeverReadings(string head) =>
         Assert.Null(BeitongBatteryReader.ParseReceiverReply(Frame(head), 0x5195));
 
@@ -148,6 +155,34 @@ public sealed class Device945BeitongKp40eTests
     {
         var (status, _, _) = await Poll([Frame("02 25 40 40 40 40"), Frame("02 21 30 00 50"), Reply76]);
         Assert.Equal(("BEITONG KP40E", (int?)76), (status.Name, status.Level));
+    }
+
+    [Fact]
+    public async Task TheReceiverOnAWallAdapterShowsChargingThenClearsOnUnplug()
+    {
+        var clock = new ReceiverClock();
+        var hid = new ScriptedHidTransport(ReporterLayout()) { Clock = clock };
+        var provider = new ControllerProvider(OneWiredPad(0x5195), hid, clock);
+        async Task<DeviceStatus> Next(byte[] reply)
+        {
+            hid.Next.Enqueue(new ScriptedHidDevice([], reply));   // the first empty read ends the drain
+            return Assert.Single(await provider.PollAsync());
+        }
+
+        var charging = await Next(Frame("02 15 64 00 51 01 00 90 06 08"));
+        var later = await Next(Frame("02 15 64 00 51 01 01 90 06 08"));
+        var unplugged = await Next(Frame("02 15 5f 00 50 01 00 90 06 08"));
+        Assert.Equal(("xinput:0", "BEITONG KP40E", (int?)100, true, true), (charging.Key, charging.Name, charging.Level, charging.Charging, charging.ChargingKnown));
+        Assert.Equal(("xinput:0", "BEITONG KP40E", (int?)100, true, true), (later.Key, later.Name, later.Level, later.Charging, later.ChargingKnown));
+        Assert.Equal(("xinput:0", "BEITONG KP40E", (int?)95, false, true), (unplugged.Key, unplugged.Name, unplugged.Level, unplugged.Charging, unplugged.ChargingKnown));
+    }
+
+    [Fact]
+    public async Task FramesInterleavedWhileChargingAreSkippedUntilThe0215Reply()
+    {
+        var (status, _, device) = await Poll([Frame("02 55 01 00 02 01"), Frame("02 18 01 00 02 01"), Frame("02 21 00 10 70"), Frame("02 15 64 00 51 01 00 90 06 08")]);
+        Assert.Equal(("BEITONG KP40E", (int?)100, true, true), (status.Name, status.Level, status.Charging, status.ChargingKnown));
+        Assert.Single(device.Writes);
     }
 
     [Fact]

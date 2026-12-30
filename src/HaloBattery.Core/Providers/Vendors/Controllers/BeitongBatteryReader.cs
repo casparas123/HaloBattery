@@ -22,32 +22,38 @@ public sealed record ControllerBatteryReading(int? Level, bool Charging, string 
 // The KP70 dongle speaks the same request and reply in plain text; BatteryHub has it from a user's
 // measurement on a KP70 (charge state = low nibble of byte 4). Halo has not tested either.
 //
-// KP40E / BTP-KP40E (Kunpeng 40 Elite, 20bc:5195, product "BTP-KP40E XINPUT DONGLE"): source is the
-// owner's own hidapi probes and Halo's enumeration in #945; no other project lists the id. Its vendor
-// collection is usage page 00FF, usage 0003, interface 1, like the KP40D / KP20 / KP70 (test build 1
-// looked on FF00: the issue's probe printed the page bytes swapped). The plain 02 15 request is
-// answered first try with 02 15 <level> 00 <charge> (02 15 4c 00 50 01 00 f0 0f ... = 76 % and
-// 02 15 5d 00 50 01 00 90 06 08 ... = 93 % on battery); between replies the receiver streams 02 21 and 02 25 80 80 80 80 state
-// frames, which fail the 15 check. Charge uses the KP40D's exact values, not the KP70's low nibble:
-// 50 = on battery, 51 = charging (the KP40D's on-charger value, not yet seen on a KP40E); any other
-// byte keeps the level with charging unknown, so no stray value claims a charging state.
+// KP40E / BTP-KP40E (Kunpeng 40 Elite): receiver 20bc:5195 ("BTP-KP40E XINPUT DONGLE") and, with the
+// USB cable in, its own wired id 20bc:5194 ("BTP-KP40E XINPUT WIRED"; the receiver id is gone then).
+// Source is the owner's own hidapi probes and Halo's enumeration in #945; no other project lists
+// either id. Both have the vendor collection on usage page 00FF, usage 0003, interface 1, like the
+// KP40D / KP20 / KP70 (test build 1 looked on FF00: the issue's probe printed the page bytes swapped).
+// The plain 02 15 request is answered first try with 02 15 <level> 00 <charge>: 02 15 4c 00 50 01 00
+// f0 0f ... = 76 % and 02 15 5d 00 50 01 00 90 06 08 ... = 93 % on battery on the receiver,
+// 02 15 64 00 51 05 00 90 06 08 ... = 100 % charging on the cable. Between replies the receiver
+// streams 02 21 and 02 25 80 80 80 80 state frames, which fail the 15 check. Charge uses the KP40D's
+// exact values, not the KP70's low nibble: 50 = on battery, 51 = charging (seen on the cable id); any
+// other byte keeps the level with charging unknown, so no stray value claims a charging state. Rows
+// are keyed by the XInput slot (xinput:N), so the receiver and the cable, never present together,
+// share one icon.
 // Unverified in Halo.
 public sealed class BeitongBatteryReader(IHidTransport hid)
 {
-    public const ushort Vid = 0x20BC, Pid = 0x515C, Kp20Pid = 0x5128, Kp70Pid = 0x5130, Kp40ePid = 0x5195;
-    public static bool IsSupported(int pid) => pid is Pid or Kp20Pid or Kp70Pid or Kp40ePid;
-    public static string? ModelName(int pid) => pid switch { Pid => "BEITONG KP40D", Kp20Pid => "BEITONG KP20", Kp70Pid => "BEITONG KP70", Kp40ePid => "BEITONG KP40E", _ => null };
+    public const ushort Vid = 0x20BC, Pid = 0x515C, Kp20Pid = 0x5128, Kp70Pid = 0x5130, Kp40ePid = 0x5195, Kp40eWiredPid = 0x5194;
+    public static bool IsSupported(int pid) => pid is Pid || IsPlain(pid);
+    public static string? ModelName(int pid) => pid switch { Pid => "BEITONG KP40D", Kp20Pid => "BEITONG KP20", Kp70Pid => "BEITONG KP70", Kp40ePid or Kp40eWiredPid => "BEITONG KP40E", _ => null };
+    // The ids read on the 00ff:0003 path below (the KP40D keeps its own path).
+    private static bool IsPlain(int pid) => pid is Kp20Pid or Kp70Pid or Kp40ePid or Kp40eWiredPid;
     private static readonly byte[] Nibble = [0x0, 0xA, 0x6, 0xF, 0x1, 0xC, 0x2, 0x9, 0xE, 0x3, 0x7, 0xD, 0x4, 0xB, 0x5, 0x8];
     public static byte Encode(byte x) => (byte)(Nibble[x >> 4] << 4 | ((x & 0x0F) ^ 0x08));
     public static byte Decode(byte x) => (byte)(Array.IndexOf(Nibble, (byte)(x >> 4)) << 4 | ((x & 0x0F) ^ 0x08));
-    /// <summary>The 64-byte status request for a KP20 (scrambled) or KP70 / KP40E (plain) receiver.</summary>
+    /// <summary>The 64-byte status request for a KP20 (scrambled) or KP70 / KP40E (plain) receiver or cable.</summary>
     public static byte[] RequestFor(int pid) => ControllerHid.Pad([2, pid == Kp20Pid ? Encode(0x15) : (byte)0x15], 64);
     /// <summary>KP20 / KP70 / KP40E base-info reply; null for other frames (02 21, 02 25 ...), the plain
     /// echo of the request (all zero after byte 1) or a level above 100. Charging is known only for
-    /// state 0 or 1 (KP20 / KP70) or exactly 50 / 51 (KP40E).</summary>
+    /// state 0 or 1 (KP20 / KP70) or exactly 50 / 51 (KP40E receiver and cable).</summary>
     public static ControllerBatteryReading? ParseReceiverReply(ReadOnlySpan<byte> frame, int pid)
     {
-        if (pid is not (Kp20Pid or Kp70Pid or Kp40ePid) || frame.Length < 5 || frame[0] != 2) return null;
+        if (!IsPlain(pid) || frame.Length < 5 || frame[0] != 2) return null;
         bool plain = pid != Kp20Pid;
         byte Dec(byte value) => plain ? value : Decode(value);
         if (Dec(frame[1]) != 0x15) return null;
@@ -55,7 +61,7 @@ public sealed class BeitongBatteryReader(IHidTransport hid)
         int level = Dec(frame[2]);
         if (level > 100) return null;
         int charge = Dec(frame[4]);
-        if (pid == Kp40ePid) return new(level, charge == 0x51, "", ModelName(pid)!, charge is 0x50 or 0x51);
+        if (pid is Kp40ePid or Kp40eWiredPid) return new(level, charge == 0x51, "", ModelName(pid)!, charge is 0x50 or 0x51);
         if (plain) charge &= 0x0F;
         return new(level, charge == 1, "", ModelName(pid)!, charge is 0 or 1);
     }
@@ -68,7 +74,7 @@ public sealed class BeitongBatteryReader(IHidTransport hid)
     public ControllerBatteryReading? ReadConnected(int pid, List<string> diag)
     {
         if (pid == Pid) return ReadConnected(diag);
-        if (pid is not (Kp20Pid or Kp70Pid or Kp40ePid)) return null;
+        if (!IsPlain(pid)) return null;
         var cols = hid.Enumerate(Vid).Where(d => d.ProductId == pid && d.UsagePage == 0x00FF && d.Usage == 3).ToArray();
         if (cols.Length != 1) { diag.Add($"[Beitong] {pid:x4}: {cols.Length} vendor collection(s): not read"); return null; }
         try

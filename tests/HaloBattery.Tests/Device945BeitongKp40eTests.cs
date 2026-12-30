@@ -12,14 +12,19 @@ namespace HaloBattery.Tests;
 // 02 21 / 02 25 80 80 80 80 state frames streamed in between. The collection list is Halo's own
 // enumeration from test build 1's Diagnostics: the vendor collection is 00ff:0003 (the issue body's
 // "ff00:0003" had the page bytes swapped, so test build 1 looked on the wrong page and read nothing).
-// Charging (byte 4 = 51) is the KP40D's on-charger value and has not been seen on a KP40E yet.
+// With the USB cable in, 20bc:5195 disappears and the pad enumerates as its own wired id 20bc:5194
+// ("BTP-KP40E XINPUT WIRED", same layout), which answered 02 15 64 00 51 05 00 90 06 08 ... (100 %,
+// byte 4 = 51 = charging, the KP40D's on-charger value); just before, on battery: 02 15 5d 00 50.
 public sealed class Device945BeitongKp40eTests
 {
     private static byte[] H(string text) => Convert.FromHexString(text.Replace(" ", ""));
     private static byte[] Frame(string head) { var r = new byte[64]; H(head).CopyTo(r, 0); return r; }
 
     private sealed class Source(ControllerSnapshot snapshot) : IControllerSnapshotSource
-    { public Task<ControllerSnapshot> ReadAsync(CancellationToken token) => Task.FromResult(snapshot); }
+    {
+        public ControllerSnapshot Snapshot = snapshot;
+        public Task<ControllerSnapshot> ReadAsync(CancellationToken token) => Task.FromResult(Snapshot);
+    }
 
     // One XInput slot that XInput calls wired and full, plus Windows.Gaming.Input's 1000/1000
     // placeholder for the same identity: what the owner's PC shows for this pad.
@@ -36,6 +41,15 @@ public sealed class Device945BeitongKp40eTests
         Col("mouse", 0x0001, 0x0002, 1),
         Col("keyboard", 0x0001, 0x0006, 1),
         Col("gamepad", 0x0001, 0x0005, 0, "Microsoft", "Controller (BTP-KP40E XINPUT DONGLE)"),
+    ];
+
+    // The owner's enumeration of the wired id 20bc:5194 (USB cable in), in his order.
+    private static HidDeviceInfo[] WiredLayout() =>
+    [
+        Col("wired-vendor", 0x00FF, 0x0003, 1, product: "BTP-KP40E XINPUT WIRED", pid: 0x5194),
+        Col("wired-mouse", 0x0001, 0x0002, 1, product: "BTP-KP40E XINPUT WIRED", pid: 0x5194),
+        Col("wired-keyboard", 0x0001, 0x0006, 1, product: "BTP-KP40E XINPUT WIRED", pid: 0x5194),
+        Col("wired-gamepad", 0x0001, 0x0005, 0, "Microsoft", "Controller (BTP-KP40E XINPUT WIRED)", 0x5194),
     ];
 
     private static readonly byte[] Reply76 = Frame("02 15 4c 00 50 01 00 f0 0f");
@@ -159,11 +173,84 @@ public sealed class Device945BeitongKp40eTests
     }
 
     [Fact]
+    public async Task TheCablesLayoutAndChargingFrameReadChargingAt100()
+    {
+        var (status, hid, device) = await Poll([Frame("02 15 64 00 51 05 00 90 06 08")], WiredLayout(), 0x5194);
+        Assert.Equal(("xinput:0", "BEITONG KP40E", (int?)100, true, true), (status.Key, status.Name, status.Level, status.Charging, status.ChargingKnown));
+        Assert.Equal(new[] { "wired-vendor" }, hid.Opened);
+        var write = Assert.Single(device.Writes);
+        Assert.Equal(64, write.Length);
+        Assert.Equal(new byte[] { 0x02, 0x15 }, write[..2]);
+        Assert.All(write[2..], b => Assert.Equal(0, b));
+    }
+
+    [Theory]
+    [InlineData(0x50, false, true)]
+    [InlineData(0x51, true, true)]
+    [InlineData(0x00, false, false)]   // the KP70 nibble rule would call this "on battery"
+    [InlineData(0x01, false, false)]   // ... and this "charging"
+    public void TheCableUsesTheExactKp40dChargeValuesToo(int charge, bool charging, bool known)
+    {
+        var frame = Frame("02 15 64 00"); frame[4] = (byte)charge;
+        var got = BeitongBatteryReader.ParseReceiverReply(frame, 0x5194)!;
+        Assert.Equal((100, charging, known, "BEITONG KP40E"), (got.Level, got.Charging, got.ChargingKnown, got.Name));
+    }
+
+    [Fact]
+    public async Task OnlyTheCables00ffUsage3CollectionIsOpened()
+    {
+        // Near misses listed first: FF00:0003 and 00FF:0001 on the cable id, and the receiver id's own
+        // 00FF:0003 collection (the cable is read on its own id only).
+        HidDeviceInfo[] layout =
+        [
+            Col("wired-ff00page", 0xFF00, 0x0003, 1, pid: 0x5194),
+            Col("wired-00ffusage1", 0x00FF, 0x0001, 1, pid: 0x5194),
+            Col("receiver-vendor", 0x00FF, 0x0003, 1, pid: 0x5195),
+            .. WiredLayout(),
+        ];
+        var (status, hid, _) = await Poll([Frame("02 15 64 00 51 05 00 90 06 08")], layout, 0x5194);
+        Assert.Equal((int?)100, status.Level);
+        Assert.Equal(new[] { "wired-vendor" }, hid.Opened);
+        var (none, onlyNearMiss, _) = await Poll([Frame("02 15 64 00 51 05 00 90 06 08")], layout[..3], 0x5194);
+        Assert.Null(none.Level);
+        Assert.Empty(onlyNearMiss.Opened);
+    }
+
+    [Fact]
+    public async Task ReceiverThenCableThenReceiverKeepOneIconAndFollowCharging()
+    {
+        var clock = new ReceiverClock();
+        var hid = new ScriptedHidTransport(ReporterLayout()) { Clock = clock };
+        var source = OneWiredPad(0x5195);
+        var provider = new ControllerProvider(source, hid, clock);
+        async Task<DeviceStatus> Next(byte[] reply)
+        {
+            hid.Next.Enqueue(new ScriptedHidDevice([], reply));   // the first empty read ends the drain
+            return Assert.Single(await provider.PollAsync());
+        }
+
+        var receiver = await Next(Frame("02 15 5d 00 50 01 00 90 06 08"));
+        hid.Devices.Clear(); hid.Devices.AddRange(WiredLayout()); source.Snapshot = OneWiredPad(0x5194).Snapshot;
+        var cable = await Next(Frame("02 15 64 00 51 05 00 90 06 08"));
+        hid.Devices.Clear(); hid.Devices.AddRange(ReporterLayout()); source.Snapshot = OneWiredPad(0x5195).Snapshot;
+        var back = await Next(Frame("02 15 5d 00 50 01 00 90 06 08"));
+
+        Assert.Equal(("xinput:0", "BEITONG KP40E", (int?)93, false, true), (receiver.Key, receiver.Name, receiver.Level, receiver.Charging, receiver.ChargingKnown));
+        Assert.Equal(("xinput:0", "BEITONG KP40E", (int?)100, true, true), (cable.Key, cable.Name, cable.Level, cable.Charging, cable.ChargingKnown));
+        Assert.Equal(("xinput:0", "BEITONG KP40E", (int?)93, false, true), (back.Key, back.Name, back.Level, back.Charging, back.ChargingKnown));
+        Assert.Equal(new[] { "vendor", "wired-vendor", "vendor" }, hid.Opened);
+    }
+
+    [Fact]
     public void Kp40eIdentity()
     {
         Assert.True(BeitongBatteryReader.IsSupported(0x5195));
+        Assert.True(BeitongBatteryReader.IsSupported(0x5194));
         Assert.False(BeitongBatteryReader.IsSupported(0x5196));
+        Assert.False(BeitongBatteryReader.IsSupported(0x5193));
         Assert.Equal("BEITONG KP40E", BeitongBatteryReader.ModelName(0x5195));
+        Assert.Equal("BEITONG KP40E", BeitongBatteryReader.ModelName(0x5194));
+        Assert.Equal(BeitongBatteryReader.RequestFor(0x5195), BeitongBatteryReader.RequestFor(0x5194));
         var request = BeitongBatteryReader.RequestFor(0x5195);
         Assert.Equal(64, request.Length);
         Assert.Equal(new byte[] { 0x02, 0x15 }, request[..2]);

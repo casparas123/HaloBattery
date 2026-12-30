@@ -5,10 +5,13 @@ using HaloBattery.Core.Transport;
 
 namespace HaloBattery.Tests;
 
-// #945: BEITONG KP40E (Kunpeng 40 Elite) receiver 20bc:5195, "BTP-KP40E XINPUT DONGLE". Every frame
-// and the collection list below come from the owner's own hidapi probe of this receiver (Halo not
-// installed): the plain 02 15 request answered 02 15 4c 00 50 01 00 f0 0f ... (76 %, on battery; an
-// earlier run read 4d = 77 %), with 02 21 / 02 25 80 80 80 80 state frames streamed in between.
+// #945: BEITONG KP40E (Kunpeng 40 Elite) receiver 20bc:5195, "BTP-KP40E XINPUT DONGLE". The frames
+// come from the owner's own hidapi probes of this receiver: the plain 02 15 request answered
+// 02 15 4c 00 50 01 00 f0 0f ... (76 %, on battery; an earlier run read 4d = 77 %), later
+// 02 15 5d 00 50 01 00 90 06 08 ... (93 %), 02 15 60 00 50 (96 %) and 02 15 5f 00 50 (95 %), with
+// 02 21 / 02 25 80 80 80 80 state frames streamed in between. The collection list is Halo's own
+// enumeration from test build 1's Diagnostics: the vendor collection is 00ff:0003 (the issue body's
+// "ff00:0003" had the page bytes swapped, so test build 1 looked on the wrong page and read nothing).
 // Charging (byte 4 = 51) is the KP40D's on-charger value and has not been seen on a KP40E yet.
 public sealed class Device945BeitongKp40eTests
 {
@@ -26,10 +29,10 @@ public sealed class Device945BeitongKp40eTests
     private static HidDeviceInfo Col(string path, ushort page, ushort usage, int iface, string manufacturer = "BEITONG", string product = "BTP-KP40E XINPUT DONGLE", ushort pid = 0x5195) =>
         new(System.Text.Encoding.ASCII.GetBytes(path), 0x20BC, pid, null, 0, manufacturer, product, page, usage, iface);
 
-    // The owner's enumeration of 20bc:5195, in his order.
+    // Halo's enumeration of 20bc:5195 from the owner's test build 1 Diagnostics, in that order.
     private static HidDeviceInfo[] ReporterLayout() =>
     [
-        Col("vendor", 0xFF00, 0x0003, 1),
+        Col("vendor", 0x00FF, 0x0003, 1),
         Col("mouse", 0x0001, 0x0002, 1),
         Col("keyboard", 0x0001, 0x0006, 1),
         Col("gamepad", 0x0001, 0x0005, 0, "Microsoft", "Controller (BTP-KP40E XINPUT DONGLE)"),
@@ -60,6 +63,18 @@ public sealed class Device945BeitongKp40eTests
         Assert.Equal(new byte[] { 0x02, 0x15 }, write[..2]);
         Assert.All(write[2..], b => Assert.Equal(0, b));
         Assert.Equal(1, device.Closed);
+    }
+
+    [Theory]
+    [InlineData("02 15 5d 00 50 01 00 90 06 08", 93)]   // the owner's frame with test build 1 on the PC
+    [InlineData("02 15 60 00 50", 96)]                   // the same day, earlier
+    [InlineData("02 15 5f 00 50", 95)]
+    public async Task TheOwnersLaterFramesReadTheirLevelOnBattery(string reply, int level)
+    {
+        var (status, hid, device) = await Poll([State21, State25, Frame(reply)]);
+        Assert.Equal(("BEITONG KP40E", (int?)level, false, true), (status.Name, status.Level, status.Charging, status.ChargingKnown));
+        Assert.Equal(new[] { "vendor" }, hid.Opened);
+        Assert.Single(device.Writes);
     }
 
     [Fact]
@@ -122,22 +137,23 @@ public sealed class Device945BeitongKp40eTests
     }
 
     [Fact]
-    public async Task TwoFf00VendorCollectionsAreNotRead()
+    public async Task TwoVendorCollectionsOn00ffAreNotRead()
     {
-        var (status, hid, _) = await Poll([Reply76], [.. ReporterLayout(), Col("vendor2", 0xFF00, 0x0003, 1)]);
+        var (status, hid, _) = await Poll([Reply76], [.. ReporterLayout(), Col("vendor2", 0x00FF, 0x0003, 1)]);
         Assert.Null(status.Level);
         Assert.Empty(hid.Opened);
     }
 
     [Fact]
-    public async Task OnlyTheFf00Usage3CollectionIsOpened()
+    public async Task OnlyThe00ffUsage3CollectionIsOpened()
     {
-        // Near misses listed first: the KP20 / KP70 page (00FF:0003) and FF00 with another usage.
-        HidDeviceInfo[] layout = [Col("kp70page", 0x00FF, 0x0003, 1), Col("ff00usage1", 0xFF00, 0x0001, 1), .. ReporterLayout()];
+        // Near misses listed first: FF00:0003 (the swapped page from the issue body, which test build 1
+        // asked for) and 00FF with another usage.
+        HidDeviceInfo[] layout = [Col("ff00page", 0xFF00, 0x0003, 1), Col("00ffusage1", 0x00FF, 0x0001, 1), .. ReporterLayout()];
         var (status, hid, _) = await Poll([Reply76], layout);
         Assert.Equal(76, status.Level);
         Assert.Equal(new[] { "vendor" }, hid.Opened);
-        var (none, onlyNearMiss, _) = await Poll([Reply76], [Col("kp70page", 0x00FF, 0x0003, 1), Col("gamepad", 0x0001, 0x0005, 0)]);
+        var (none, onlyNearMiss, _) = await Poll([Reply76], [Col("ff00page", 0xFF00, 0x0003, 1), Col("00ffusage1", 0x00FF, 0x0001, 1), Col("gamepad", 0x0001, 0x0005, 0)]);
         Assert.Null(none.Level);
         Assert.Empty(onlyNearMiss.Opened);
     }
@@ -180,12 +196,9 @@ public sealed class Device945BeitongKp40eTests
         Assert.Equal((76, false, "BEITONG KP40D"), (kp40d.Level, kp40d.Charging, kp40d.Name));
         Assert.Null(BeitongBatteryReader.ParseReply(Frame("02 15 4c 00 52")));
 
-        // The KP70 still requires its 00FF page: the KP40E's FF00 page is not opened for it.
-        var (kp70, hid, _) = await Poll([Reply76], [Col("vendor", 0xFF00, 0x0003, 1, pid: 0x5130), Col("gamepad", 0x0001, 0x0005, 0, pid: 0x5130)], 0x5130);
-        Assert.Null(kp70.Level);
-        Assert.Empty(hid.Opened);
-        var (kp70Read, hid2, _) = await Poll([Reply76], [Col("vendor", 0x00FF, 0x0003, 1, pid: 0x5130)], 0x5130);
+        // The KP70 is still read on its own 00FF:0003 collection.
+        var (kp70Read, hid, _) = await Poll([Reply76], [Col("vendor", 0x00FF, 0x0003, 1, pid: 0x5130), Col("gamepad", 0x0001, 0x0005, 0, pid: 0x5130)], 0x5130);
         Assert.Equal(("BEITONG KP70", (int?)76), (kp70Read.Name, kp70Read.Level));
-        Assert.Equal(new[] { "vendor" }, hid2.Opened);
+        Assert.Equal(new[] { "vendor" }, hid.Opened);
     }
 }

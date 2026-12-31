@@ -101,7 +101,7 @@ public sealed partial class AsusProvider : IDeviceProvider
     private async Task<IReadOnlyList<DeviceStatus>> PollCore(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        diagnostics.Clear(); IReadOnlyList<HidDeviceInfo> infos;
+        diagnostics.Clear(); pollStarted = monotonic(); IReadOnlyList<HidDeviceInfo> infos;
         try { infos = transport.Enumerate(VendorId); }
         catch (Exception e) when (e is not OperationCanceledException) { Note("enumerate: " + e.Message); return []; }
         token.ThrowIfCancellationRequested();

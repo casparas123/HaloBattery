@@ -4672,6 +4672,50 @@ frame per profile, plus axis frames `23`/`25`; the active profile frame has
 `[62]`, and the battery level at `[20]`. A frame with `[3] == 0` ends the
 stream. No charging field is confirmed, so it is marked unknown.
 
+**V12M Ultra.** Its receiver has its own id, `395a:000a` (product string
+"V12M Ultra RECEIVER"), with the same `ff00:0002` collection on interface 2
+and 64-byte input and output reports. It has its own entry and its own
+asleep hold next to a V12M receiver; with two V12M Ultra receivers plugged
+in, only the first one Windows lists is asked. The mouse on its own USB cable is a
+separate id (`395a:0009`, `ff00:0000`), which Halo never opens. Halo writes
+one request, the device card read:
+
+    08 2E 00 00 00 ... 00 36
+
+Every frame in both directions is 64 bytes: `[0]` = `08` (report id), `[1]` =
+command, `[2]` = index, `[3]` = payload length, payload from `[4]`, and `[63]`
+= the low byte of the sum of bytes 0..62. A frame with another report id or a
+wrong checksum is ignored, as is the request echoed back. The card reply
+(`[1]` = `2E`) carries the battery level at `[4]` (0..100, anything else is
+ignored), USB power at `[5]` (1 = on the USB cable, shown as charging) and the
+mouse link at `[6]` (1 = linked); firmware versions follow from `[7]`. The
+receiver can also send `0E` (level at `[4]`), `20` (USB power at `[4]`) and
+`2A` (link at `[4]`, 0 = lost). Within the 1.5 s read window Halo stops at the
+first card with the link up and a level. A card with `[6]` = 0 or a `2A` frame
+with `[4]` = 0 means the mouse is asleep or off; the last level then stays
+greyed for up to 30 minutes. A `0E` level together with a `20` frame is a
+reading with that charging state; a `0E` level alone is shown with charging
+unknown. Charging is shown only while the mouse is on its USB cable: SCYROX's
+own driver doesn't show charging on the charging dock for this mouse either,
+so the dock is not reported.
+
+Sources, facts only: SCYROX's own WebHID driver S-Center
+(<https://gaming.scyrox.net/>), `protocol.js?v=1.0.43` (packet builder and
+reply check) and `app.js?v=1.0.62` (card fields, the `0E`/`20`/`2A` frames,
+even product id = receiver, odd = the mouse on its cable); and the receiver
+owner's captures in ferloom/Wireless-Device-Battery-Monitor issue #1045
+(repository at `0b52cbf7`): the card `08 2E 00 00 64 00 01 ..` as the only
+reply (100 %, not on USB, linked), an earlier `08 2A 00 01 01 ..` then
+`08 0E 00 01 28 ..` (40 %), and only `08 2A 00 01 00 .. 33` while the mouse
+sleeps; the owner confirmed that the card's level is right and falls with use.
+krisgfx9/Wireless-Device-Battery-Monitor issue #4886 shows the same receiver
+layout. Seen but not used: the V12M profile read `08 01 .. 09` on this
+receiver, listed as hardware-untested in krisgfx9/Wireless-Device-Battery-Monitor
+`src/drivers/scyrox.cpp` (at `c46ba832`) and as a rule in
+BigTiger12688/BatteryHub `device-library/rules/395A-000A.json` (at
+`cb6269f4`); neither is confirmed. Halo has not seen the V12M Ultra on
+hardware yet.
+
 ## Ported BatteryHub families (third batch)
 
 These are clean-room ports of BatteryHub 1.1.1 (GPL-3.0-or-later), using its

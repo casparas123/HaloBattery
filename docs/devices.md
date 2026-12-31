@@ -343,6 +343,7 @@ turned on) asks the connected earbuds for each earbud and the case.
 | [Royal Kludge MG6 Pro](protocols.md#royal-kludge-mg6-pro) | 2.4 GHz receiver; USB cable | Reported | Unverified |  |
 | [Scyrox 8K](protocols.md#pulsar-x2-v2-mini-pulsar-x2-crazylight-mini-atk-vxe-r1-se-vxe-r1-pro-max) | 8K receiver; USB cable | Reported | Unverified |  |
 | [Scyrox V12M](protocols.md#scyrox) | 2.4 GHz receiver | Reported | Unverified |  |
+| [Scyrox V12M Ultra](protocols.md#scyrox) | 2.4 GHz receiver | Reported | Unverified | Charging shows while the mouse is on its USB cable; the charging dock is not reported. |
 | [Sharkoon Skiller SGM50W](protocols.md#compx-sharkoon-and-zenith) | 2.4 GHz receiver | Reported | Unverified |  |
 | [Sony INZONE Mouse-A](protocols.md#sony-inzone-mouse-a) | 2.4 GHz receiver or USB cable | Reported | Verified | Four steps (low, medium, good, high), shown as an approximate level. |
 | [Sprime PM1](protocols.md#ninjutso-sora-v2-sprime-pm1) | 2.4 GHz receiver; USB cable | Reported | Unverified |  |

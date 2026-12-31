@@ -121,7 +121,9 @@ public sealed class GloriousModelI2Tests
         rig.Transport.Add(CableInfo);
         rig.Clock.Now += 600;   // no frame while the cable is in, however long
         var status = Assert.Single(await rig.Provider.PollAsync());
-        Assert.Equal(((int?)61, true, true, "state.charging_was"), (status.Level, status.Charging, status.Online, status.UiMessage));
+        // #271: 61 % is from before the charge, so it is in the text only; the row has no level (it was 61 here).
+        Assert.Equal(((int?)null, true, true, "state.charging_was"), (status.Level, status.Charging, status.Online, status.UiMessage));
+        Assert.Equal("charging (about 61% before it was plugged in)", status.Approx);
         Assert.Equal(61, status.UiParams["level"]);
         Assert.Equal([Vendor], rig.Transport.OpenedPaths());   // the cable is never opened
         rig.Transport.Remove(CableInfo);

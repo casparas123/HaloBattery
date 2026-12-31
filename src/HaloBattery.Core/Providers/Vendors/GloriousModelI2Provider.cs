@@ -17,8 +17,8 @@ namespace HaloBattery.Core.Providers.Vendors;
 /// protocol reference only; its device-request forms list the 8/0/0 caps). Byte 3 flips between 0 and 1 on
 /// consecutive frames; Glorious CORE shows it as "charging", all three sources say it is not, so Halo ignores it.
 /// The trailing <c>06 00 ..</c> frame and the button/profile frames (<c>06 F9</c>, <c>06 F6</c>) are not battery
-/// frames. On its cable (093A:821A) the mouse sends no frames at all, so the cable's presence marks the last level
-/// as charging. Once the cable is gone that level is from before the charge, so it is never shown as current again:
+/// frames. On its cable (093A:821A) the mouse sends no frames at all, so the cable's presence means charging, with the
+/// last level in the text only ("about N% before it was plugged in"; the row has no level, #271). Once the cable is gone that level is from before the charge, so it is never shown as current again:
 /// until the first frame heard after the cable, the icon says the level isn't reported yet. Bluetooth (093A:821B)
 /// uses another layout and is not read here.</para></summary>
 public sealed class GloriousModelI2Provider(IHidTransport transport, IClock? clock = null, IGenericHidReportCaps? caps = null,
@@ -79,10 +79,11 @@ public sealed class GloriousModelI2Provider(IHidTransport transport, IClock? clo
             if (cable)
             {
                 cableSeen = monotonic(); unplugged = null;
-                // No frame comes while the cable is in; the level stays the one heard on the receiver.
+                // No frame comes while the cable is in. The level last heard on the receiver is from before the charge, so it
+                // stays in the text only and the row has no level (#271): charging without a number on the icon and widget.
                 diagnostics.Add($"  the mouse is on its cable ({Cable:x4}): it sends no battery report there, so the level is the last one heard");
                 return [last is { } before
-                    ? new(Key, DisplayName, before.Level, true, Source: Name, Kind: "mouse", Approx: $"charging (about {before.Level}% before it was plugged in)",
+                    ? new(Key, DisplayName, null, true, Source: Name, Kind: "mouse", Approx: $"charging (about {before.Level}% before it was plugged in)",
                         UiMessage: "state.charging_was", UiParams: new Dictionary<string, object?> { ["level"] = before.Level })
                     : new(Key, DisplayName, Charging: true, Source: Name, Kind: "mouse", Approx: "charging (level not reported while charging)", UiMessage: "state.charging_level_unknown")];
             }

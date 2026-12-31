@@ -99,7 +99,8 @@ public sealed class OemHeadsetTests
         Assert.Equal(45, Assert.Single(await provider.PollAsync()).Level);     // two echoes skipped, then the reading
         bus.Devices["k03s-ff90"] = new Dongle(clock, Frame(0x55, 0x65, 0x34, 0x00));
         var was = Assert.Single(await provider.PollAsync());
-        Assert.Equal(((int?)45, true, "state.charging_was", "charging (about 45% before it was plugged in)"), (was.Level, was.Charging, was.UiMessage, was.Approx));
+        // #271: 45 % is in the text only; the charging row has no level (it was 45 here).
+        Assert.Equal(((int?)null, true, "state.charging_was", "charging (about 45% before it was plugged in)"), (was.Level, was.Charging, was.UiMessage, was.Approx));
         Assert.Equal(45, was.UiParams["level"]);
     }
 

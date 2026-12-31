@@ -12,7 +12,7 @@ namespace HaloBattery.Core.Providers.Vendors;
 /// Request: the read-only BLK battery query 55 65 01, zero-padded to 64 bytes. Reply (64 bytes):
 /// 55 65 &lt;level&gt; 02 = level on battery; 55 65 &lt;level&gt; 00 with level above 1 = on the charger,
 /// where the level has not been validated, so only "charging" is shown (with the last battery level
-/// as "before it was plugged in" when one is known). 55 65 00 00 / 55 65 01 00 are the receiver
+/// as "before it was plugged in" in the text when one is known; the row itself has no level, #271). 55 65 00 00 / 55 65 01 00 are the receiver
 /// echoing a query, never a 0 % or 1 % reading, and any other state is refused. No reply keeps the
 /// last reading greyed for <see cref="AsleepKeepSeconds"/>.
 /// Clean-room port of BatteryHub src/drivers/xiberia.cpp and docs/xiberia-k03s.md @ 1f964ae1
@@ -89,9 +89,10 @@ public sealed class XiberiaProvider : IDeviceProvider
                 batteryLevel = level;
                 return [new(Key, DeviceName, level, false, true, Name, Kind: "headset", Via: "2.4 GHz receiver")];
             }
-            // On the charger the reported level is not validated: show charging, never that number.
+            // On the charger the reported level is not validated: show charging, never that number. The last battery
+            // level stays in the text only; the row has no level (#271), so the icon and widget show no number.
             if (batteryLevel is int before)
-                return [new(Key, DeviceName, before, true, true, Name, $"charging (about {before}% before it was plugged in)", "headset", "2.4 GHz receiver",
+                return [new(Key, DeviceName, null, true, true, Name, $"charging (about {before}% before it was plugged in)", "headset", "2.4 GHz receiver",
                     UiMessage: "state.charging_was", UiParams: new Dictionary<string, object?> { ["level"] = before })];
             return [new(Key, DeviceName, null, true, true, Name, "charging (level not reported while charging)", "headset", "2.4 GHz receiver",
                 UiMessage: "state.charging_level_unknown")];

@@ -267,9 +267,12 @@ public sealed class BatteryHubControllerPortTests
         Assert.Equal(((int?)null, true, "state.charging_level_unknown"), (other.Level, other.Charging, other.UiMessage));
         Assert.False(other.UiParams.ContainsKey("level"));
 
-        // Pad A comes back charging: pad B's poll ended A's continuity, so nothing is carried over.
+        // Pad A comes back charging: pad B's poll ended A's continuity, so nothing is carried over. #271: a carried level
+        // is also null now (text only), so the message tells the two apart.
         hid.Next.Enqueue(new ScriptedHidDevice([], SapjoyReplyFrom("aa bb cc dd ee ff", 0xFF)));
-        Assert.Null(Assert.Single(await provider.PollAsync()).Level);
+        var back = Assert.Single(await provider.PollAsync());
+        Assert.Equal(((int?)null, "state.charging_level_unknown"), (back.Level, back.UiMessage));
+        Assert.False(back.UiParams.ContainsKey("level"));
     }
 
     [Fact]
@@ -282,7 +285,9 @@ public sealed class BatteryHubControllerPortTests
         Assert.Equal(70, Assert.Single(await provider.PollAsync()).Level);
         hid.Next.Enqueue(new ScriptedHidDevice([], SapjoyReplyFrom("aa bb cc dd ee ff", 0xFF)));
         var charging = Assert.Single(await provider.PollAsync());
-        Assert.Equal((70, true, "state.charging_was"), (charging.Level, charging.Charging, charging.UiMessage));
+        // #271: the kept 70 % is in the text only; the charging row has no level (it was 70 here).
+        Assert.Equal(((int?)null, true, "state.charging_was"), (charging.Level, charging.Charging, charging.UiMessage));
+        Assert.Equal("charging (about 70% before it was plugged in)", charging.Approx);
         Assert.Equal(70, charging.UiParams["level"]);
     }
 
@@ -300,7 +305,9 @@ public sealed class BatteryHubControllerPortTests
         Assert.Empty(await provider.PollAsync());
         source.Snapshot = pad;
         hid.Next.Enqueue(new ScriptedHidDevice([], SapjoyReplyFrom("aa bb cc dd ee ff", 0xFF)));
-        Assert.Null(Assert.Single(await provider.PollAsync()).Level);
+        // #271: a kept level would be null too (text only), so the message tells "forgotten" apart.
+        var charging = Assert.Single(await provider.PollAsync());
+        Assert.Equal(((int?)null, "state.charging_level_unknown"), (charging.Level, charging.UiMessage));
     }
 
     [Theory]
@@ -314,7 +321,9 @@ public sealed class BatteryHubControllerPortTests
         hid.Next.Enqueue(new ScriptedHidDevice([], SapjoyReplyFrom(address, 70)));
         Assert.Equal(70, Assert.Single(await provider.PollAsync()).Level);
         hid.Next.Enqueue(new ScriptedHidDevice([], SapjoyReplyFrom(address, 0xFF)));
-        Assert.Null(Assert.Single(await provider.PollAsync()).Level);
+        // #271: a kept level would be null too (text only), so the message tells "no level kept" apart.
+        var charging = Assert.Single(await provider.PollAsync());
+        Assert.Equal(((int?)null, "state.charging_level_unknown"), (charging.Level, charging.UiMessage));
     }
 
     // A level another source read for an earlier pad in the slot (here an Xbox pad's Windows.Gaming.Input

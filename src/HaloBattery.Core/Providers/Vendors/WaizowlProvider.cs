@@ -188,11 +188,12 @@ public sealed class WaizowlProvider : IDeviceProvider
             {
                 // the cable reply says 100 % while charging, whatever the cell holds (at 29 %
                 // before plugging in it said 100, and back on the receiver it read 35), so
-                // the level from the cable is never shown or remembered
+                // the level from the cable is never shown or remembered. The receiver level from before the cable
+                // stays in the text only; the row has no level (#271), so the icon and widget show charging without a number.
                 var before = last;
                 diagnostics.Add($"  -> {Key}: cable, charging (cable reports {reported}%, last receiver level {(before is null ? "None" : before.ToString())})");
                 if (before is { } level)
-                    return [new(Key, Products[Wired], level, true, true, "waizowl", $"charging (about {level}% before it was plugged in)", "mouse",
+                    return [new(Key, Products[Wired], null, true, true, "waizowl", $"charging (about {level}% before it was plugged in)", "mouse",
                         UiMessage: "state.charging_was", UiParams: new Dictionary<string, object?> { ["level"] = level })];
                 return [new(Key, Products[Wired], null, true, true, "waizowl", "charging (level not reported while charging)", "mouse",
                     UiMessage: "state.charging_level_unknown")];

@@ -119,7 +119,20 @@ public sealed class BatteryNotificationManager(IUserNotificationState userState,
             if (onPower.Add(key)) clearWarning?.Invoke(key);
         }
         else onPower.Remove(key);
-        if (!ValidLevel(status)) return;
+        if (!ValidLevel(status))
+        {
+            // #271: a reader that reports no level while the device charges (a voltage-only Logitech on its cable, the
+            // other held pre-charge readers, or no earlier reading at all) still starts a charging session: the
+            // ChargingStarted event (without a number) and the Full alert when it later reports charge complete. With
+            // no level there is no evidence that a session already announced as full started again, so "full" stays.
+            if (status.Charging && !status.Full)
+            {
+                string? before = full.GetValueOrDefault(key);
+                if (before is ("idle" or "checking") && options.ChargingStarted) Emit(status, "charging", options);
+                if (before != "full") full[key] = "charging";
+            }
+            return;
+        }
 
         int level = status.Level!.Value;
         int low = Threshold(status, options);
@@ -175,9 +188,11 @@ public sealed class BatteryNotificationManager(IUserNotificationState userState,
     {
         if (!options.Notify || !latest.TryGetValue(key, out var current) || !(Live(current) || HeldLive(current))) return null;
         int low = Threshold(current, options);
+        // A charging row without a level (#271) is still charging, not just connected.
         string kind = IsFull(current) ? "full" :
-            current.IsLevelPending || !current.ChargingKnown || !ValidLevel(current) ? "connected" :
+            current.IsLevelPending || !current.ChargingKnown ? "connected" :
             current.Charging ? "charging" :
+            !ValidLevel(current) ? "connected" :
             options.Critical && current.Level <= Math.Clamp(options.CriticalAt, 1, 100) ? "critical" :
             low > 0 && current.Level <= low ? "low" : "connected";
         return Model(current, kind, options);

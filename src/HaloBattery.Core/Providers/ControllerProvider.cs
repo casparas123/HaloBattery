@@ -233,10 +233,12 @@ public sealed partial class ControllerProvider : IDeviceProvider, IProviderHealt
                     // A pad that says "charging" without a percentage keeps the last level it reported on battery,
                     // but only when this answer names the same pad: the reader's own identity (the SAPJoy
                     // controller address) under the same VID:PID. Without a verified identity the level stays unknown.
+                    // The kept level is for the text only ("about N% before it was plugged in"); the row has no level (#271),
+                    // so the icon and widget show charging without a number.
                     string? identity = slotVendor.Identity is { Length: > 0 } id && own is not null ? $"{own.VendorId:x4}:{own.ProductId:x4}/{id}" : null;
                     if (level is null && charging)
                     {
-                        if (identity is not null && lastVendorLevels.TryGetValue(slot.Slot, out var before) && before.Identity == identity) { level = before.Level; approx = $"charging (about {before.Level}% before it was plugged in)"; message = "state.charging_was"; parameters["level"] = before.Level; }
+                        if (identity is not null && lastVendorLevels.TryGetValue(slot.Slot, out var before) && before.Identity == identity) { approx = $"charging (about {before.Level}% before it was plugged in)"; message = "state.charging_was"; parameters["level"] = before.Level; }
                         else { approx = "charging (level not reported while charging)"; message = "state.charging_level_unknown"; }
                     }
                     if (identity is not null && slotVendor.Level is int onBattery && !slotVendor.Charging) lastVendorLevels[slot.Slot] = (identity, onBattery);

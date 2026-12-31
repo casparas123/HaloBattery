@@ -11,9 +11,11 @@ public sealed class LowBatterySoundScheduler(Action<string> play)
     private readonly Dictionary<string, double> last = new(StringComparer.Ordinal);
     public void Process(DeviceStatus status, int low, bool enabled, double monotonicSeconds)
     {
-        if (!status.ChargingKnown || !status.Online || status.PollingPaused || status.PollingStale ||
-            status.Level is not int level || level is < 0 or > 100 || low <= 0) return;
-        if (status.Charging || level > low + 5) { last.Remove(status.Key); return; }
+        if (!status.ChargingKnown || !status.Online || status.PollingPaused || status.PollingStale) return;
+        // A charger re-arms the sound also when the reader reports no level while charging (#271).
+        if (status.Charging) { last.Remove(status.Key); return; }
+        if (status.Level is not int level || level is < 0 or > 100 || low <= 0) return;
+        if (level > low + 5) { last.Remove(status.Key); return; }
         if (!enabled) { last.Remove(status.Key); return; }
         if (level > low || !double.IsFinite(monotonicSeconds)) return;
         if (last.TryGetValue(status.Key, out double previous) && monotonicSeconds - previous < RepeatSeconds) return;

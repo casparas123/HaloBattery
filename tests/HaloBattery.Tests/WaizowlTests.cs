@@ -239,7 +239,8 @@ public sealed class WaizowlTests
         Assert.Equal(29, (await provider.PollAsync())[0].Level);
         Use(transport, new FakeReceiver(new() { [0x01] = [Wired100] }), Entries(pid: 0x07A2));
         var status = (await provider.PollAsync())[0];
-        Assert.Equal(("waizowl:0728", (int?)29, true, true, "state.charging_was"), (status.Key, status.Level, status.Charging, status.Online, status.UiMessage));
+        // #271: the receiver's 29 % is in the text only; the charging row has no level (it was 29 here).
+        Assert.Equal(("waizowl:0728", (int?)null, true, true, "state.charging_was"), (status.Key, status.Level, status.Charging, status.Online, status.UiMessage));
         Assert.Equal(29, Assert.Single(status.UiParams).Value);
         Assert.Equal("level", Assert.Single(status.UiParams).Key);
         Assert.Equal("charging (about 29% before it was plugged in)", status.Approx);

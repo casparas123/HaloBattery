@@ -184,10 +184,44 @@ public sealed class LogitechHidppTests(ITestOutputHelper output)
         var provider = new LogitechProvider(bus, bus.Clock); Assert.Equal(94, Assert.Single(await provider.PollAsync()).Level);
         model.Features[feature] = (6, new() { [0] = [0x10, 0x6a, (byte)flags] });
         var charging = Assert.Single(await provider.PollAsync());
-        Assert.Equal((94, true, "state.charging_was"), (charging.Level, charging.Charging, charging.UiMessage)); Assert.Equal(94, charging.UiParams["level"]);
+        // #271: the level from before the cable is in the text only; the row has no level (was 94 here).
+        Assert.Equal(((int?)null, true, "state.charging_was"), (charging.Level, charging.Charging, charging.UiMessage)); Assert.Equal(94, charging.UiParams["level"]);
         var unknown = Assert.Single(await new LogitechProvider(bus, bus.Clock).PollAsync()); Assert.Null(unknown.Level); Assert.Equal("state.charging_level_unknown", unknown.UiMessage);
         model.Features[feature] = (6, new() { [0] = [0x10, 0x6a, 0x81] });
         var full = Assert.Single(await provider.PollAsync()); Assert.Equal(100, full.Level); Assert.Equal(feature == 0x1001, full.Charging);
+    }
+    // #271 follow-up (comment 8253730825): a G502 LIGHTSPEED plugged in at 20 % showed 20 % on the icon for over an hour
+    // of charging. The voltage-only mouse sends no level on its cable, so the row now has no level while it charges: the
+    // icon and widget show charging without a number, and the tooltip keeps "about N% before it was plugged in".
+    [Theory]
+    [InlineData(0x10, 0x39, 97)]   // 4153 mV on battery
+    [InlineData(0x0e, 0x85, 20)]   // 3717 mV: the reporter's 20 %
+    public async Task VoltageOnlyMouseChargesWithNoNumberAndTheTooltipKeepsTheLevelBefore(byte high, byte low, int before)
+    {
+        var bus = Receiver(0xc547, "LIGHTSPEED"); var model = G502(0x1001, [high, low, 0]); bus.Models["long"][1] = model;
+        var provider = new LogitechProvider(bus, bus.Clock);
+        var battery = Assert.Single(await provider.PollAsync());
+        Assert.Equal(("logitech:C15E09CD", (int?)before, false, ""), (battery.Key, battery.Level, battery.Charging, battery.UiMessage));
+        // The #271 G502 frame from @musicjoywu: 10 69 80 = 4201 mV, charging, not complete.
+        model.Features[0x1001] = (6, new() { [0] = [0x10, 0x69, 0x80] });
+        var charging = Assert.Single(await provider.PollAsync()).WithPowerState();
+        Assert.Equal(((int?)null, true, true, false, "state.charging_was"), (charging.Level, charging.Charging, charging.Online, charging.Full, charging.UiMessage));
+        Assert.Equal(before, Assert.Single(charging.UiParams, pair => pair.Key == "level").Value);
+        Assert.Equal($"charging (about {before}% before it was plugged in)", charging.Approx);
+        Assert.Equal($"G502 LIGHTSPEED: charging (about {before}% before it was plugged in)", HaloBattery.Core.Localization.Localizer.Tooltip(new HaloBattery.Core.Localization.Localizer().Describe(charging)));
+        var icon = new HaloBattery.Tray.Shell.TrayPreferences(new System.Text.Json.Nodes.JsonObject { ["percent_in_icon"] = true }).RenderOptions(charging, 32, false, 0);
+        Assert.Equal(((int?)null, true, false), (icon.Level, icon.Charging, icon.Percentage));
+        // Charge complete (80 | 01): 100 % as before.
+        model.Features[0x1001] = (6, new() { [0] = [0x10, 0x6a, 0x81] });
+        var full = Assert.Single(await provider.PollAsync()).WithPowerState();
+        Assert.Equal(((int?)100, true, true, ""), (full.Level, full.Charging, full.Full, full.UiMessage));
+        // Unplugged: the live level again, and it is the level the next charge's tooltip names.
+        model.Features[0x1001] = (6, new() { [0] = [0x0f, 0xe3, 0] });   // 4067 mV
+        var after = Assert.Single(await provider.PollAsync());
+        Assert.Equal(((int?)90, false, ""), (after.Level, after.Charging, after.UiMessage));
+        model.Features[0x1001] = (6, new() { [0] = [0x10, 0x69, 0x80] });
+        var again = Assert.Single(await provider.PollAsync());
+        Assert.Equal(((int?)null, (object?)90, "charging (about 90% before it was plugged in)"), (again.Level, again.UiParams["level"], again.Approx));
     }
     [Fact]
     public async Task MxErgoChargeCompleteWithLevelZeroShowsFull()
@@ -208,7 +242,9 @@ public sealed class LogitechHidppTests(ITestOutputHelper output)
         {
             model.Features[0x1000] = (6, new() { [0] = [0, 0, state] });
             var charging = Assert.Single(await provider.PollAsync());
-            Assert.Equal((45, true, "state.charging_was"), (charging.Level, charging.Charging, charging.UiMessage));
+            // #271: the level from before charging is in the text only; the row has no level (was 45 here).
+            Assert.Equal(((int?)null, true, "state.charging_was"), (charging.Level, charging.Charging, charging.UiMessage));
+            Assert.Equal(45, charging.UiParams["level"]);
             var unknown = Assert.Single(await new LogitechProvider(bus, bus.Clock).PollAsync());
             Assert.Equal(((int?)null, true, "state.charging_level_unknown"), (unknown.Level, unknown.Charging, unknown.UiMessage));
         }
@@ -271,7 +307,9 @@ public sealed class LogitechHidppTests(ITestOutputHelper output)
         var provider = new LogitechProvider(bus, bus.Clock); Assert.Empty(await provider.PollAsync());
         model.Raw.Clear(); Assert.Equal(76, Assert.Single(await provider.PollAsync()).Level);
         model.Raw[(6, 0)] = [0xf, 0x7b]; var grey = Assert.Single(await provider.PollAsync()); Assert.Equal(76, grey.Level); Assert.False(grey.Online);
-        model.Raw.Clear(); model.Features[0x1001] = (6, new() { [0] = [0x10, 0x6a, 0x80] }); Assert.Equal(76, Assert.Single(await provider.PollAsync()).Level);
+        // #271: the charging row keeps the discharge level 76 in its text only (it used to be the row's level).
+        model.Raw.Clear(); model.Features[0x1001] = (6, new() { [0] = [0x10, 0x6a, 0x80] });
+        var charging = Assert.Single(await provider.PollAsync()); Assert.Equal(((int?)null, 76), (charging.Level, charging.UiParams["level"]));
     }
     [Fact]
     public async Task TruncatedRegisterStatusAndChargingOnlyRepliesNeverBecomeReadings()
@@ -501,7 +539,9 @@ public sealed class LogitechHidppTests(ITestOutputHelper output)
         Assert.True((await provider.PollAsync()).Single(status => status.Key == HeadsetKey).PollingStale);
         bus.Failures.Clear(); headset.Features[0x1f20] = (6, new() { [0] = [0x10, 0x6a, 3] });
         var charging = (await provider.PollAsync()).Single(status => status.Key == HeadsetKey);
-        Assert.Equal((before.Level, true, "state.charging_was"), (charging.Level, charging.Charging, charging.UiMessage));
+        // #271: the rolled-back discharge level is the text's level; the row itself has none.
+        Assert.Equal(((int?)null, true, "state.charging_was"), (charging.Level, charging.Charging, charging.UiMessage));
+        Assert.Equal(before.Level, charging.UiParams["level"]);
     }
 
     [Theory]

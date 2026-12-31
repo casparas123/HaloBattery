@@ -341,10 +341,14 @@ public sealed class LogitechProvider(IHidTransport transport, IClock? clock = nu
         if (fallback is null) diagnostics.Add($"  idx={index} '{name}': no battery reading");
         return fallback;
     }
-    /// <summary>Charging with no level from the device: the level it had on battery before, or unknown.</summary>
+    /// <summary>Charging with no level from the device (a voltage-only 0x1001/0x1f20 device on its cable, or 0x1000 with
+    /// level 0). The level it had on battery before stays in the text only ("about N% before it was plugged in", UiParams
+    /// level); the row has no level (#271), so the tray icon and widget show charging without a number, and history and
+    /// alerts never take the old level for a reading. The discharge cache keeps it for the next charge. With no earlier
+    /// level the text says the level is unknown.</summary>
     private DeviceStatus ChargingWithoutLevel(string key, string name, string kind)
     {
-        if (discharge.TryGetValue(key, out var before)) return new(key, name, before, true, Source: Name, Kind: kind, Approx: $"charging (about {before}% before it was plugged in)", UiMessage: "state.charging_was", UiParams: new Dictionary<string, object?> { ["level"] = before });
+        if (discharge.TryGetValue(key, out var before)) return new(key, name, null, true, Source: Name, Kind: kind, Approx: $"charging (about {before}% before it was plugged in)", UiMessage: "state.charging_was", UiParams: new Dictionary<string, object?> { ["level"] = before });
         return new(key, name, Charging: true, Source: Name, Kind: kind, Approx: "charging (level not reported while charging)", UiMessage: "state.charging_level_unknown");
     }
     private async Task<DeviceStatus?> RegisterBatteryAsync(LogitechHidppChannel channel, (int Pid, string Instance, int Index) slot, bool multi, CancellationToken cancellationToken)
